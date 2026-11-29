@@ -27,8 +27,12 @@ A trace is the record of one agent run: the user's request, the tool calls the a
 
 | Page | Description |
 |---|---|
+| [Quickstart](quickstart/) | Install tracetune and build your first dataset in a minute. |
 | [How it works](architecture/) | The improvement loop, the components, and how data moves between them. |
 | [Scoring and deduplication](scoring/) | How a trace becomes training data, how to tune it, and its limits. |
+| [Reward design](reward-design/) | The scoring rules, their honest weaknesses, and how to tune them. |
+| [Trace format](trace-format/) | Every field of the JSONL input. |
+| [Security](security/) | How the collector and your data are protected. |
 | [Playground](../playground/) | Paste your own traces and see the result in your browser. Nothing is uploaded. |
 
 ## Conventions
