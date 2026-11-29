@@ -24,6 +24,8 @@ def load_traces(path: str | Path) -> Iterator[Trace]:
             except json.JSONDecodeError as e:
                 # Always tell the user WHICH line is broken.
                 raise ValueError(f"{path}:{line_no}: invalid JSON ({e.msg})") from e
+            except RecursionError as e:  # absurdly nested JSON
+                raise ValueError(f"{path}:{line_no}: JSON is nested too deeply") from e
             try:
                 yield Trace.from_dict(raw)
             except ValueError as e:

@@ -36,11 +36,10 @@ def main(argv: list[str] | None = None) -> int:
 
     try:
         result = select_traces(load_traces(args.traces), min_score=args.min_score, dedup=args.dedup)
+        written = write_dataset(result.kept, args.out)
     except (OSError, ValueError) as e:
         print(f"error: {e}", file=sys.stderr)
         return 1
-
-    written = write_dataset(result.kept, args.out)
 
     print(f"traces read : {result.total}")
     print(f"kept        : {written}  -> {args.out}")

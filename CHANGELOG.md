@@ -3,6 +3,14 @@ All notable changes go here. Format: Keep a Changelog; versions follow SemVer.
 
 ## [Unreleased]
 
+## [0.1.2]
+- Security: `ingest` now has bearer-token auth (`INGEST_TOKEN`), refuses to listen on a non-loopback address without it, has request/connection timeouts, a storage cap (`MAX_FILE_BYTES`), owner-only trace files, and validates field types
+- Security: Docker images run as non-root; compose publishes the collector on 127.0.0.1 only; systemd unit hardened
+- tracetune: strict input validation with clear line-numbered errors (no more tracebacks on malformed traces)
+- Packaging: PyPI metadata, license file, single-source version, trusted-publishing release workflow
+- Removed the committed `bin/ingest` binary; `bin/` is now git-ignored
+- CI: Go tests, Python 3.10-3.12 matrix, Dependabot
+
 ## [0.1.1]
 - tracetune: dedup now happens after scoring and keeps the best run per input (`--dedup best|none`)
 - tracecore: only drops invalid lines and exact duplicate lines

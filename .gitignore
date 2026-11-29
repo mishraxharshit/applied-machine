@@ -6,6 +6,15 @@ out/
 target/
 node_modules/
 dist/
+build/
 .astro/
+*.egg-info/
+.pytest_cache/
+# secrets and local config: never commit these
 .env
+.env.*
+*.pem
+*.key
+# compiled binaries are built locally or in CI, never committed
+bin/
 *:Zone.Identifier

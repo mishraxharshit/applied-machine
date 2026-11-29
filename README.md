@@ -7,7 +7,7 @@ Open-source tools that turn your AI agent's production traces into a better mode
 ## Try it in 60 seconds (Python only)
 
 ```bash
-git clone https://github.com/YOUR-USERNAME/applied-machine
+git clone https://github.com/mishraxharshit/applied-machine
 cd applied-machine
 make demo
 ```
@@ -16,11 +16,15 @@ This generates 60 messy fake agent traces (retries, wrong answers, crashes), sco
 
 ## Use it on your own traces
 
-Install the Python tool straight from GitHub (no PyPI yet):
+```bash
+pip install tracetune
+tracetune build --traces my_traces.jsonl --out dataset.jsonl
+```
+
+Latest development version, straight from GitHub:
 
 ```bash
 pip install "git+https://github.com/mishraxharshit/applied-machine#subdirectory=packages/tracetune-py"
-tracetune build --traces my_traces.jsonl --out dataset.jsonl
 ```
 
 Your traces must follow [the trace format](docs/trace-format.md) (one JSON object per line). Importers for Langfuse and OpenTelemetry exports are the next milestone (v0.2). Until then you need a small script to convert your data.
@@ -53,7 +57,7 @@ agent --> ingest (Go) --> tracecore (Rust) --> tracetune (Python) --> dataset --
 ```bash
 bash scripts/doctor.sh     # which tools you have
 make test                  # Python, Go and Rust checks
-make up                    # docker compose: collector on :8080
+make up                    # docker compose: collector on 127.0.0.1:8080 (localhost only)
 ```
 
 Send a trace:
@@ -62,9 +66,22 @@ Send a trace:
 curl -i -X POST localhost:8080/v1/traces -d '{"trace_id":"a","input":"hi","output":"hello"}'
 ```
 
+### Security of the collector
+
+Traces often contain personal data, so the collector is locked down by default.
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `ADDR` | `127.0.0.1:8080` | listen address. Anything non-loopback requires a token |
+| `INGEST_TOKEN` | unset | if set (16+ chars), clients must send `Authorization: Bearer <token>` |
+| `MAX_FILE_BYTES` | 1 GiB | stop accepting traces at this file size (`0` = unlimited) |
+| `INGEST_ALLOW_NO_AUTH` | unset | `true` allows a non-loopback address with no token (only if something else protects the port) |
+
+It does not terminate TLS. If agents connect from other machines, run it behind a TLS reverse proxy. See [SECURITY.md](SECURITY.md).
+
 ## New here?
 
-Read the [learn handbook](docs/learn/README.md). It explains everything from zero, and you do not need a degree or experience. See also [CONTRIBUTING.md](CONTRIBUTING.md).
+Read the [docs](docs/README.md) and the [learn notes](docs/learn/05-failures-and-wins.md). It explains everything from zero, and you do not need a degree or experience. See also [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Roadmap
 

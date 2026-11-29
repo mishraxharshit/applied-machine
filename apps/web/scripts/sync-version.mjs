@@ -1,14 +1,14 @@
-// Single source of truth for the docs version: the Python package version.
+// Single source of truth for the docs version: __version__ in the Python package.
 // Runs automatically before `npm run dev` and `npm run build`.
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, resolve } from "node:path";
 
 const here = dirname(fileURLToPath(import.meta.url));
-const pyproject = readFileSync(resolve(here, "../../../packages/tracetune-py/pyproject.toml"), "utf8");
-const match = pyproject.match(/^version\s*=\s*"([^"]+)"/m);
+const source = readFileSync(resolve(here, "../../../packages/tracetune-py/src/tracetune/__init__.py"), "utf8");
+const match = source.match(/^__version__\s*=\s*"([^"]+)"/m);
 if (!match) {
-  console.error("sync-version: could not find version in pyproject.toml");
+  console.error("sync-version: could not find __version__ in tracetune/__init__.py");
   process.exit(1);
 }
 const out = resolve(here, "../src/data/site.json");

@@ -19,9 +19,11 @@ It does not replace trainers like TRL, Unsloth, verl or SkyRL. It feeds them.
 ## Quickstart
 
 ```bash
-pip install -e .
+pip install tracetune
 tracetune build --traces examples/sample_traces.jsonl --out out/dataset.jsonl
 ```
+
+(`examples/sample_traces.jsonl` is in the [GitHub repo](https://github.com/mishraxharshit/applied-machine/tree/main/packages/tracetune-py/examples). Use your own traces file, see the format below.)
 
 Output:
 
