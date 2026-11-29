@@ -10,6 +10,6 @@
     "prebuild": "node scripts/sync-version.mjs"
   },
   "dependencies": {
-    "astro": "^7.4.7"
+    "astro": "^7.4.13"
   }
 }
