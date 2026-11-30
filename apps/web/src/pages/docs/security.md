@@ -25,7 +25,7 @@ title: "Security"
 - Trace files are created readable by their owner only, and capped in size.
 - Trace contents are never written to logs.
 - `data/` is git-ignored. Never commit trace files.
-- Scrub or anonymize personal data before you train on a dataset.
+- Run [`tracetune scrub`](../scrub-data/) before you train or share a dataset. It redacts secrets and obvious personal data, but not names or addresses, so review the output.
 
 ## The tools
 

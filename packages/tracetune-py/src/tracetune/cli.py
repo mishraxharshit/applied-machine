@@ -2,7 +2,10 @@
 from __future__ import annotations
 
 import argparse
+import json
 import sys
+from dataclasses import asdict
+from pathlib import Path
 
 from . import __version__
 from .export import write_dataset
@@ -22,6 +25,7 @@ def build_parser() -> argparse.ArgumentParser:
     build.add_argument("--traces", required=True, help="input traces (.jsonl)")
     build.add_argument("--out", required=True, help="output dataset (.jsonl)")
     build.add_argument("--min-score", type=float, default=0.0, help="keep traces scoring >= this (default 0.0)")
+    build.add_argument("--scrub", action="store_true", help="redact secrets and obvious personal data before selecting")
     build.add_argument(
         "--dedup",
         choices=["best", "none"],
@@ -39,7 +43,53 @@ def build_parser() -> argparse.ArgumentParser:
     lf.add_argument("--positive-at", type=float, default=1.0, help="numeric score >= this is a thumbs-up (default 1)")
     lf.add_argument("--negative-at", type=float, default=0.0, help="numeric score <= this is a thumbs-down (default 0)")
     lf.add_argument("--tool-types", default="TOOL", help="comma list of observation types that are tool calls (default TOOL)")
+
+    sc = sub.add_parser("scrub", help="redact secrets and obvious personal data from traces")
+    sc.add_argument("traces", help="input traces (.jsonl)")
+    sc.add_argument("--out", help="where to write the scrubbed traces (.jsonl); never the input file")
+    sc.add_argument("--check", action="store_true", help="only report: exit 1 if anything would be redacted")
     return parser
+
+
+def _report(n: int, s) -> None:
+    print(f"traces read    : {n}")
+    print(f"traces changed : {s.traces_changed}")
+    print(f"redactions     : {s.total}")
+    for cat, count in sorted(s.counts.items()):
+        print(f"  - {cat}: {count}")
+    print("note           : names, addresses and free-text personal details are NOT detected. Review before training.")
+
+
+def _run_scrub(args) -> int:
+    from .scrub import Scrubber
+
+    if not args.out and not args.check:
+        print("error: give --out FILE to write scrubbed traces, or --check to only report", file=sys.stderr)
+        return 2
+    if args.out and Path(args.out).resolve() == Path(args.traces).resolve():
+        print("error: --out must be a different file from the input", file=sys.stderr)
+        return 2
+    s, n, fh = Scrubber(), 0, None
+    try:
+        if args.out:
+            Path(args.out).parent.mkdir(parents=True, exist_ok=True)
+            fh = Path(args.out).open("w", encoding="utf-8")
+        try:
+            for t in load_traces(args.traces):
+                n += 1
+                clean = s.trace(t)
+                if fh:
+                    fh.write(json.dumps(asdict(clean), ensure_ascii=False) + "\n")
+        finally:
+            if fh:
+                fh.close()
+    except (OSError, ValueError) as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 1
+    _report(n, s)
+    if args.out:
+        print(f"wrote          : {args.out}")
+    return 1 if (args.check and s.total) else 0
 
 
 def _run_import(args) -> int:
@@ -71,9 +121,18 @@ def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     if args.command == "import":
         return _run_import(args)
+    if args.command == "scrub":
+        return _run_scrub(args)
 
+    scrubber = None
     try:
-        result = select_traces(load_traces(args.traces), min_score=args.min_score, dedup=args.dedup)
+        traces = load_traces(args.traces)
+        if args.scrub:
+            from .scrub import Scrubber
+
+            scrubber = Scrubber()
+            traces = (scrubber.trace(t) for t in traces)
+        result = select_traces(traces, min_score=args.min_score, dedup=args.dedup)
         written = write_dataset(result.kept, args.out)
     except (OSError, ValueError) as e:
         print(f"error: {e}", file=sys.stderr)
@@ -84,6 +143,8 @@ def main(argv: list[str] | None = None) -> int:
     print(f"dropped     : {result.dropped}")
     for reason, count in sorted(result.dropped_by_reason.items()):
         print(f"  - {reason}: {count}")
+    if scrubber:
+        print(f"scrubbed    : {scrubber.total} redactions in {scrubber.traces_changed} traces")
     return 0
 
 

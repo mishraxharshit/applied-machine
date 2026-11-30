@@ -27,7 +27,7 @@ Latest development version, straight from GitHub:
 pip install "git+https://github.com/mishraxharshit/applied-machine#subdirectory=packages/tracetune-py"
 ```
 
-Your traces must follow [the trace format](docs/trace-format.md) (one JSON object per line). Coming from Langfuse? Export your traces and run `tracetune import langfuse export.jsonl --out traces.jsonl` (beta, see [the guide](apps/web/src/pages/docs/import-langfuse.md)). An OpenTelemetry importer is next; until then, other sources need a small conversion script.
+Your traces must follow [the trace format](docs/trace-format.md) (one JSON object per line). Traces hold real user data: run `tracetune scrub traces.jsonl --out clean.jsonl` first (it catches keys, emails, phone numbers and card numbers, not names or addresses; see [the guide](apps/web/src/pages/docs/scrub-data.md)). Coming from Langfuse? Export your traces and run `tracetune import langfuse export.jsonl --out traces.jsonl` (beta, see [the guide](apps/web/src/pages/docs/import-langfuse.md)). An OpenTelemetry importer is next; until then, other sources need a small conversion script.
 
 Useful flags:
 

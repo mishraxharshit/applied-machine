@@ -16,6 +16,7 @@ A trace is the record of one agent run: the user's request, the tool calls the a
 | Collect traces over HTTP (Go service) | <span class="tag ok">Available</span> |
 | Clean large trace files (Rust tool) | <span class="tag ok">Available</span> |
 | Score, deduplicate, and export a dataset (Python tool) | <span class="tag ok">Available</span> |
+| Scrub secrets and obvious personal data | <span class="tag ok">Available</span> |
 | Import from Langfuse | <span class="tag plan">Beta</span> |
 | Import from OpenTelemetry | <span class="tag plan">Planned</span> |
 | Train a model on the dataset | <span class="tag plan">Planned</span> |
@@ -29,6 +30,7 @@ A trace is the record of one agent run: the user's request, the tool calls the a
 | Page | Description |
 |---|---|
 | [Quickstart](quickstart/) | Install tracetune and build your first dataset in a minute. |
+| [Scrub secrets and personal data](scrub-data/) | Redact keys, emails, phone numbers and more before training. |
 | [Import from Langfuse](import-langfuse/) | Convert a Langfuse export into traces (beta). |
 | [How it works](architecture/) | The improvement loop, the components, and how data moves between them. |
 | [Scoring and deduplication](scoring/) | How a trace becomes training data, how to tune it, and its limits. |

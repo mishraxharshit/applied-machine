@@ -3,6 +3,11 @@ All notable changes go here. Format: Keep a Changelog; versions follow SemVer.
 
 ## [Unreleased]
 
+## [0.1.4]
+- New: `tracetune scrub` redacts API keys and tokens, emails, phone numbers, card numbers and some ID numbers from traces. Reports show counts only, never the matched values
+- New: `tracetune scrub --check` exits 1 if anything would be redacted (for CI), and `tracetune build --scrub` scrubs while building
+- Pattern-based: names, addresses and free-text personal details are not detected
+
 ## [0.1.3]
 - New (beta): `tracetune import langfuse` converts a Langfuse JSON/JSONL export into tracetune traces. File-based: no network, no Langfuse keys needed
 - Importer maps tool observations to steps, ERROR levels to failed steps and failed runs, and a named score to thumbs feedback (`--feedback-score`, `--positive-at`, `--negative-at`)
