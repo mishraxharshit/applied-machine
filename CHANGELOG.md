@@ -3,6 +3,11 @@ All notable changes go here. Format: Keep a Changelog; versions follow SemVer.
 
 ## [Unreleased]
 
+## [0.1.3]
+- New (beta): `tracetune import langfuse` converts a Langfuse JSON/JSONL export into tracetune traces. File-based: no network, no Langfuse keys needed
+- Importer maps tool observations to steps, ERROR levels to failed steps and failed runs, and a named score to thumbs feedback (`--feedback-score`, `--positive-at`, `--negative-at`)
+- Output is validated with the same checks as `tracetune build`
+
 ## [0.1.2]
 - Security: `ingest` now has bearer-token auth (`INGEST_TOKEN`), refuses to listen on a non-loopback address without it, has request/connection timeouts, a storage cap (`MAX_FILE_BYTES`), owner-only trace files, and validates field types
 - Security: Docker images run as non-root; compose publishes the collector on 127.0.0.1 only; systemd unit hardened
