@@ -173,9 +173,16 @@ def _main(argv: list[str] | None = None) -> int:
 
 def main(argv: list[str] | None = None) -> int:
     try:
-        return _main(argv)
+        try:
+            return _main(argv)
+        finally:
+            # Output is buffered when piped, so a closed reader would only be noticed when Python
+            # shuts down, which prints "Exception ignored ... BrokenPipeError" and exits with 120.
+            # Flushing here (also on argparse's SystemExit, e.g. --version) surfaces it in this handler.
+            sys.stdout.flush()
     except BrokenPipeError:
         # The reader closed early (for example `tracetune build ... | head`). Exit quietly.
+        # Point stdout at /dev/null so the final flush at shutdown cannot fail either.
         try:
             os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
         except (OSError, ValueError, AttributeError):
