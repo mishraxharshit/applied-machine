@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="547" height="254" viewBox="0 0 547 254" role="img" aria-labelledby="t">
+<title id="t">tracetune: 8 sample runs in, 4 clean training examples out</title>
+<rect width="547" height="254" rx="12" fill="#0d1117" stroke="#30363d"/>
+<circle cx="24" cy="22" r="6" fill="#ff5f56"/><circle cx="44" cy="22" r="6" fill="#ffbd2e"/><circle cx="64" cy="22" r="6" fill="#27c93f"/>
+<text x="273" y="27" fill="#8b949e" font-size="12" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif">tracetune: 8 sample runs in, 4 clean training examples out</text>
+<g font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="14" xml:space="preserve">
+<text x="22" y="64" fill="#5eead4">$</text><text x="38.8" y="64" fill="#e6edf3">tracetune build --traces traces.jsonl --out dataset.jsonl</text>
+<text x="22" y="86" fill="#c9d1d9">traces read : 8</text>
+<text x="22" y="108" fill="#3fb950">kept        : 4  -&gt; dataset.jsonl</text>
+<text x="22" y="130" fill="#f0883e">dropped     : 4</text>
+<text x="22" y="152" fill="#8b949e">  - low_score: 1</text>
+<text x="22" y="174" fill="#8b949e">  - negative_feedback: 1</text>
+<text x="22" y="196" fill="#8b949e">  - step_error: 1</text>
+<text x="22" y="218" fill="#8b949e">  - trace_error: 1</text>
+</g></svg>

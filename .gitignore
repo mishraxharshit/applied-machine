@@ -1,0 +1,26 @@
+__pycache__/
+*.pyc
+.venv/
+data/
+out/
+target/
+node_modules/
+dist/
+build/
+.astro/
+*.egg-info/
+.pytest_cache/
+# secrets and local config: never commit these
+.env
+.env.*
+*.pem
+*.key
+# compiled binaries are built locally or in CI, never committed
+bin/
+*:Zone.Identifier
+
+# private notes: never commit
+PRIVATE/
+internal/
+*.private.md
+*-brief*.md

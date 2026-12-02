@@ -1,0 +1,413 @@
+---
+const base = import.meta.env.BASE_URL.replace(/\/$/, "") + "/";
+const repo = "https://github.com/mishraxharshit/applied-machine";
+// The same eight traces as docs/scoring.md. err = run crashed, neg = thumbs-down, bad = failed tool call.
+const traces = [
+  { id: "t1", what: "Thumbs up, one tool call", score: 1.0, err: false, neg: false, bad: false },
+  { id: "t2", what: "No feedback, one tool call", score: 0.0, err: false, neg: false, bad: false },
+  { id: "t3", what: "Thumbs up, one failed call, then fixed", score: 0.0, err: false, neg: false, bad: true },
+  { id: "t4", what: "Thumbs down", score: -1.0, err: false, neg: true, bad: false },
+  { id: "t5", what: "Whole run crashed", score: -2.0, err: true, neg: false, bad: false },
+  { id: "t6", what: "Seven steps, no feedback", score: -0.4, err: false, neg: false, bad: false },
+  { id: "t7", what: "Thumbs up, two tool calls", score: 1.0, err: false, neg: false, bad: false },
+  { id: "t8", what: "One failed call, no feedback", score: -1.0, err: false, neg: false, bad: true },
+];
+const pipeline = [
+  { n: "Collect", t: "Agents send traces to a tiny collector, or you load a JSONL file.", live: true },
+  { n: "Clean and score", t: "Crashes and thumbs-down drop out. The best run per question wins.", live: true },
+  { n: "Export", t: "A chat-format dataset for TRL, Unsloth and other trainers.", live: true },
+  { n: "Train and evaluate", t: "LoRA fine-tune, then a before/after report on held-out tasks.", live: false },
+  { n: "Promote", t: "Ship the new model only if regression checks pass.", live: false },
+];
+const projects = [
+  { tag: "python", name: "tracetune", text: "Turns agent traces into scored, filtered training data.", cmd: "uv tool install tracetune" },
+  { tag: "rust", name: "tracecore", text: "Streaming preprocessing for multi-gigabyte trace files.", cmd: "cargo run --release" },
+  { tag: "go", name: "ingest", text: "A locked-down collector your agents send traces to.", cmd: "make up" },
+];
+const safe = [
+  ["Local by default", "Listens on 127.0.0.1. Refuses a public address without a token."],
+  ["Locked files", "Owner-only trace files with a size cap. Traces often hold personal data."],
+  ["Zero dependencies", "tracetune pulls in nothing at runtime, so there is little to audit."],
+  ["Clear errors", "Bad input stops with the file and line number, never a stack trace."],
+];
+const beliefs = [
+  ["Production is the best teacher", "Real users ask real questions. No benchmark covers what your agent actually meets."],
+  ["Evidence before shipping", "A new model goes live only when it beats the old one on checks we can show you."],
+  ["Your data stays yours", "Local first, locked down by default, readable code. No account, no cloud."],
+];
+const rd = [
+  ["Reward design", "How thumbs, crashes and failed tool calls become one score, and why each weight is what it is.", base + "docs/reward-design/"],
+  ["Failures and wins", "What went wrong while building this, written down so you do not repeat it.", repo + "/blob/main/docs/learn/05-failures-and-wins.md"],
+  ["How it works", "The full architecture: collector, preprocessing, scoring, export.", base + "docs/architecture/"],
+];
+const roadmap = [
+  ["v0.1", "Traces to a scored dataset", true],
+  ["v0.2", "Importers: Langfuse (beta, shipped), OpenTelemetry next", false],
+  ["v0.3", "LoRA recipe with before/after eval report", false],
+  ["v0.4", "Promote or reject with regression checks", false],
+];
+---
+
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Applied Machine: models that learn from their own work</title>
+    <meta name="description" content="Open-source tools that turn your AI agent's production traces into a clean, scored training dataset. Apache-2.0, zero runtime dependencies." />
+    <meta property="og:title" content="Applied Machine: models that learn from their own work" />
+    <meta property="og:description" content="Traces in, better model out, shipped only when the evidence says so." />
+    <meta property="og:type" content="website" />
+    <link rel="icon" href={`${base}favicon.svg`} />
+    <script is:inline>document.documentElement.classList.add("js")</script>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=Manrope:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  </head>
+  <body>
+    <div class="orb o1"></div><div class="orb o2"></div><div class="orb o3"></div>
+    <div class="grid"></div><div class="grain"></div>
+
+    <nav class="bar" aria-label="Main">
+      <div class="in">
+        <a class="logo" href={base}>◐ applied machine</a>
+        <span class="links">
+          <a href="#demo">Demo</a><a href="#how">How it works</a><a href="#rd">R&amp;D</a><a href={`${base}docs/`}>Docs</a>
+          <a class="pill" href={repo}>GitHub</a>
+        </span>
+      </div>
+    </nav>
+
+    <main>
+      <header class="hero"><div class="copy">
+        <p class="badge"><span class="live"></span> v0.1 on PyPI · Apache-2.0</p>
+        <h1>Models that learn<br />from their own work.</h1>
+        <p class="lede">
+          Your agent already produces training data every time it runs. We keep the good runs,
+          drop the failures, and hand you a dataset your trainer can read.
+        </p>
+        <div class="install glass">
+          <code id="cmd">uv tool install tracetune</code>
+          <button id="copy" type="button" aria-label="Copy install command">Copy</button>
+        </div>
+        <p class="cta">
+          <a class="btn" href="#demo">See it work</a>
+          <a class="btn ghost" href={`${base}docs/`}>Read the docs</a>
+          <a class="btn ghost" href={`${base}playground/`}>Playground</a>
+        </p>
+        <ul class="facts">
+          <li><b>0</b> runtime dependencies</li>
+          <li><b>3</b> languages, one job each</li>
+          <li><b>100%</b> open source</li>
+        </ul>
+        </div>
+        <aside class="term" aria-label="Example run of tracetune">
+          <div class="tbar"><i></i><i></i><i></i><span>~/agent-traces</span></div>
+          <pre><code><span class="l" style="--d:0s"><u>$</u> tracetune build --traces traces.jsonl --out dataset.jsonl</span>
+<span class="l" style="--d:.9s">traces read : 8</span>
+<span class="l ok" style="--d:1.2s">kept        : 4  -&gt; dataset.jsonl</span>
+<span class="l bad" style="--d:1.5s">dropped     : 4</span>
+<span class="l dim" style="--d:1.8s">  - negative_feedback: 1</span>
+<span class="l dim" style="--d:2s">  - trace_error: 1</span>
+<span class="l dim" style="--d:2.2s">  - step_error: 1</span>
+<span class="l dim" style="--d:2.4s">  - low_score: 1</span>
+<span class="l" style="--d:2.7s"><u>$</u> <b class="cur"></b></span></code></pre>
+        </aside>
+      </header>
+
+      <div class="ticker" aria-hidden="true">
+        <div class="track">
+          {[0, 1].map(() => (
+            <span>
+              {["negative_feedback", "trace_error", "step_error", "duplicate", "low_score"].map((r) => (<em>✕ {r}</em>))}
+              <strong>✓ best run per question</strong>
+            </span>
+          ))}
+        </div>
+      </div>
+
+      <section class="manifesto" aria-labelledby="h-man">
+        <h2 id="h-man">Every agent run is a lesson. Most teams throw them away.</h2>
+        <p>We are building the open tools that keep them. Collect what your agent does, learn from what worked, and ship a better model only when the evidence says so.</p>
+      </section>
+
+      <section id="demo" aria-labelledby="h-demo">
+        <h2 id="h-demo">Watch it decide</h2>
+        <p class="sub">Eight real sample traces from our docs. Drag the minimum score and see what survives.</p>
+        <div class="glass demo">
+          <div class="ctl">
+            <label for="min">Minimum score <output id="val">0.0</output></label>
+            <input id="min" type="range" min="-2" max="1" step="0.1" value="0" />
+            <span id="count" aria-live="polite"></span>
+          </div>
+          <div class="tw">
+            <table>
+              <thead><tr><th>Trace</th><th>What happened</th><th>Score</th><th>Result</th></tr></thead>
+              <tbody>
+                {traces.map((t) => (
+                  <tr data-score={t.score} data-err={t.err} data-neg={t.neg} data-bad={t.bad}>
+                    <td class="mono">{t.id}</td><td>{t.what}</td>
+                    <td class="mono">{t.score.toFixed(1)}</td><td class="res"></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p class="note">0.0 is the command-line default. Identical questions keep only their best run, so duplicates drop too.</p>
+        </div>
+      </section>
+
+      <section id="how" aria-labelledby="h-how">
+        <h2 id="h-how">From traces to a better model</h2>
+        <ol class="flow">
+          {pipeline.map((s) => (
+            <li class={s.live ? "glass step" : "glass step planned"}>
+              <span class={s.live ? "tag ok" : "tag plan"}>{s.live ? "Works today" : "Planned"}</span>
+              <h3>{s.n}</h3>
+              <p>{s.t}</p>
+            </li>
+          ))}
+        </ol>
+      </section>
+
+      <section aria-labelledby="h-sys">
+        <h2 id="h-sys">Three small tools</h2>
+        <div class="cards">
+          {projects.map((p) => (
+            <article class="glass">
+              <span class="chip">{p.tag}</span>
+              <h3>{p.name}</h3>
+              <p>{p.text}</p>
+              <code class="mini">{p.cmd}</code>
+            </article>
+          ))}
+        </div>
+      </section>
+
+      <section aria-labelledby="h-safe">
+        <h2 id="h-safe">Built for data you cannot leak</h2>
+        <div class="cards four">
+          {safe.map(([k, v]) => (<article class="glass"><h3>{k}</h3><p>{v}</p></article>))}
+        </div>
+      </section>
+
+      <section aria-labelledby="h-bel">
+        <h2 id="h-bel">What we believe</h2>
+        <div class="cards">
+          {beliefs.map(([k, v]) => (<article class="glass"><h3>{k}</h3><p>{v}</p></article>))}
+        </div>
+      </section>
+
+      <section id="rd" aria-labelledby="h-rd">
+        <h2 id="h-rd">Research you can read</h2>
+        <p class="sub">We write down how the scoring works and what went wrong, so you can check our reasoning instead of trusting it.</p>
+        <div class="cards">
+          {rd.map(([k, v, href]) => (
+            <a class="glass rd" href={href}><h3>{k}</h3><p>{v}</p><span class="go">Read it</span></a>
+          ))}
+        </div>
+      </section>
+
+      <section aria-labelledby="h-road">
+        <h2 id="h-road">Roadmap</h2>
+        <ul class="glass road">
+          {roadmap.map(([v, t, done]) => (
+            <li><span class={done ? "dot on" : "dot"}></span><b>{v}</b><span>{t}</span><em>{done ? "shipped" : "planned"}</em></li>
+          ))}
+        </ul>
+      </section>
+
+      <section class="final glass">
+        <h2>Try it on your own traces in a minute</h2>
+        <p class="sub">Install, point it at a JSONL file, get a dataset. No account, no cloud.</p>
+        <p class="cta"><a class="btn" href={`${base}docs/`}>Quickstart</a><a class="btn ghost" href={repo}>Star on GitHub</a></p>
+      </section>
+
+      <footer>
+        <span>Applied Machine · Apache-2.0 · built in the open</span>
+        <span><a href={repo}>Source</a> · <a href="https://pypi.org/project/tracetune/">PyPI</a> · <a href={`${base}docs/`}>Docs</a></span>
+      </footer>
+    </main>
+
+    <script is:inline>
+      (function () {
+        var min = document.getElementById("min"), val = document.getElementById("val"),
+            count = document.getElementById("count"), rows = document.querySelectorAll("tbody tr");
+        function reason(r) { // same order as tracetune: crash, thumbs-down, failed call, low score
+          if (r.dataset.err === "true") return "trace_error";
+          if (r.dataset.neg === "true") return "negative_feedback";
+          if (r.dataset.bad === "true") return "step_error";
+          return "low_score";
+        }
+        function update() {
+          var m = parseFloat(min.value), kept = 0;
+          val.textContent = m.toFixed(1);
+          rows.forEach(function (r) {
+            var ok = parseFloat(r.dataset.score) >= m - 1e-9;
+            if (ok) kept++;
+            r.className = ok ? "keep" : "drop";
+            r.querySelector(".res").textContent = ok ? "Kept" : "Dropped: " + reason(r);
+          });
+          count.textContent = kept + " of " + rows.length + " kept";
+        }
+        min.addEventListener("input", update); update();
+        document.querySelectorAll(".glass").forEach(function (el) {
+          el.addEventListener("pointermove", function (e) {
+            var r = el.getBoundingClientRect();
+            el.style.setProperty("--mx", (e.clientX - r.left) + "px");
+            el.style.setProperty("--my", (e.clientY - r.top) + "px");
+          });
+        });
+        var secs = document.querySelectorAll("main > section");
+        if ("IntersectionObserver" in window) {
+          var io = new IntersectionObserver(function (es) {
+            es.forEach(function (e) { if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); } });
+          }, { threshold: 0.12 });
+          secs.forEach(function (x) { io.observe(x); });
+        } else { secs.forEach(function (x) { x.classList.add("in"); }); }
+        var b = document.getElementById("copy");
+        b.addEventListener("click", function () {
+          var t = document.getElementById("cmd").textContent;
+          (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(
+            function () { b.textContent = "Copied"; setTimeout(function () { b.textContent = "Copy"; }, 1600); },
+            function () { b.textContent = "Press Ctrl+C"; });
+        });
+      })();
+    </script>
+  </body>
+</html>
+
+<style is:global>
+  :root {
+    --bg:#05060b; --fg:#e8ebf5; --dim:#8b91a8; --a:#7c8cff; --b:#c084fc; --c:#5eead4;
+    --keep:#5eead4; --drop:#ff8f85;
+    --display:"Bricolage Grotesque","Manrope",system-ui,sans-serif; --sans:"Manrope",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+    --mono:"JetBrains Mono",ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+  }
+  * { box-sizing:border-box; margin:0; }
+  html { color-scheme:dark; scroll-behavior:smooth; scroll-padding-top:5rem; }
+  body { background:var(--bg); color:var(--fg); font-family:var(--sans); line-height:1.6; min-height:100vh; overflow-x:hidden; -webkit-font-smoothing:antialiased; }
+  a { color:var(--c); }
+  a:focus-visible, button:focus-visible, input:focus-visible { outline:2px solid var(--c); outline-offset:3px; border-radius:6px; }
+  .orb { position:fixed; border-radius:50%; filter:blur(90px); opacity:.42; pointer-events:none; animation:drift 22s ease-in-out infinite alternate; }
+  .o1 { width:46vw; height:46vw; left:-12vw; top:-14vw; background:var(--a); }
+  .o2 { width:40vw; height:40vw; right:-10vw; top:22vh; background:var(--b); animation-delay:-7s; }
+  .o3 { width:34vw; height:34vw; left:30vw; bottom:-18vw; background:var(--c); opacity:.26; animation-delay:-14s; }
+  @keyframes drift { to { transform:translate(6vw,5vh) scale(1.12); } }
+  .grid { position:fixed; inset:0; pointer-events:none; opacity:.5;
+    background-image:linear-gradient(rgba(255,255,255,.035) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.035) 1px,transparent 1px);
+    background-size:56px 56px; mask-image:radial-gradient(ellipse at 50% 30%,#000 20%,transparent 75%); -webkit-mask-image:radial-gradient(ellipse at 50% 30%,#000 20%,transparent 75%); }
+  .grain { position:fixed; inset:0; pointer-events:none; opacity:.07; mix-blend-mode:overlay;
+    background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>"); }
+  .bar { position:sticky; top:0; z-index:10; backdrop-filter:blur(16px) saturate(140%); -webkit-backdrop-filter:blur(16px) saturate(140%); background:rgba(5,6,11,.55); border-bottom:1px solid rgba(255,255,255,.07); }
+  .bar .in { max-width:1040px; margin:0 auto; padding:.8rem 1.5rem; display:flex; justify-content:space-between; align-items:center; font-size:.9rem; }
+  .logo { color:var(--fg); text-decoration:none; font-weight:600; letter-spacing:.02em; }
+  .links { display:flex; gap:1.4rem; align-items:center; }
+  .links a { color:var(--dim); text-decoration:none; }
+  .links a:hover { color:var(--fg); }
+  .links .pill { color:var(--fg); border:1px solid rgba(255,255,255,.18); padding:.3rem .8rem; border-radius:999px; }
+  main { position:relative; max-width:1040px; margin:0 auto; padding:0 1.5rem 3rem; }
+  .hero { padding:6rem 0 2rem; }
+  .badge { display:inline-flex; gap:.6rem; align-items:center; font-family:var(--mono); font-size:.8rem; color:var(--dim); border:1px solid rgba(255,255,255,.12); padding:.3rem .85rem; border-radius:999px; background:rgba(255,255,255,.04); }
+  .live { width:.5rem; height:.5rem; border-radius:50%; background:var(--c); box-shadow:0 0 10px var(--c); }
+  h1 { margin-top:1.6rem; font-size:clamp(2.4rem,7vw,5rem); line-height:1.03; font-weight:600; letter-spacing:-.035em;
+    background:linear-gradient(120deg,#fff 20%,var(--a) 58%,var(--b)); -webkit-background-clip:text; background-clip:text; color:transparent; animation:rise .9s ease-out both; }
+  @keyframes rise { from { opacity:0; transform:translateY(14px); } }
+  .lede { max-width:56ch; color:var(--dim); margin-top:1.6rem; font-size:1.12rem; }
+  .glass { background:linear-gradient(145deg,rgba(255,255,255,.08),rgba(255,255,255,.02)); border:1px solid rgba(255,255,255,.12); border-radius:18px; padding:1.4rem; backdrop-filter:blur(18px) saturate(140%); -webkit-backdrop-filter:blur(18px) saturate(140%); }
+  .install { display:flex; align-items:center; justify-content:space-between; gap:1rem; max-width:480px; margin-top:2rem; padding:.7rem .7rem .7rem 1.2rem; border-radius:14px; }
+  .install code { font-family:var(--mono); font-size:.92rem; overflow-x:auto; white-space:nowrap; }
+  .install button { font:inherit; font-size:.82rem; color:var(--fg); background:rgba(255,255,255,.1); border:1px solid rgba(255,255,255,.18); border-radius:10px; padding:.4rem .9rem; cursor:pointer; }
+  .install button:hover { background:rgba(255,255,255,.18); }
+  .cta { display:flex; gap:.8rem; flex-wrap:wrap; margin-top:1.4rem; }
+  .btn { text-decoration:none; font-weight:600; font-size:.95rem; padding:.65rem 1.3rem; border-radius:12px; color:#05060b; background:linear-gradient(120deg,var(--c),var(--a)); }
+  .btn.ghost { color:var(--fg); background:rgba(255,255,255,.06); border:1px solid rgba(255,255,255,.16); }
+  .btn:hover { filter:brightness(1.12); }
+  .facts { list-style:none; padding:0; display:flex; gap:2.2rem; flex-wrap:wrap; margin-top:2.6rem; color:var(--dim); font-size:.9rem; }
+  .facts b { font-family:var(--mono); font-size:1.3rem; color:var(--fg); margin-right:.35rem; }
+  section { margin-top:6rem; }
+  h2 { font-size:clamp(1.6rem,3.4vw,2.3rem); font-weight:600; letter-spacing:-.02em; }
+  .sub { color:var(--dim); margin-top:.5rem; max-width:58ch; }
+  .demo { margin-top:1.6rem; padding:1.6rem; }
+  .ctl { display:flex; gap:1.2rem; align-items:center; flex-wrap:wrap; }
+  .ctl input { flex:1 1 220px; max-width:340px; accent-color:var(--c); }
+  output, .mono, .chip, .mini, .road b, .badge { font-family:var(--mono); }
+  #count { font-weight:600; color:var(--c); }
+  .tw { margin-top:1.1rem; overflow-x:auto; }
+  table { width:100%; border-collapse:collapse; font-size:.93rem; }
+  th, td { text-align:left; padding:.6rem .8rem; border-bottom:1px solid rgba(255,255,255,.08); white-space:nowrap; }
+  th { color:var(--dim); font-weight:500; font-size:.82rem; }
+  tbody tr:last-child td { border-bottom:0; }
+  tr.keep .res { color:var(--keep); font-weight:600; }
+  tr.drop .res { color:var(--drop); }
+  tr.drop td:not(.res) { color:var(--dim); }
+  .note { margin-top:.9rem; font-size:.85rem; color:var(--dim); }
+  .flow { list-style:none; padding:0; margin-top:1.6rem; display:grid; gap:1rem; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); }
+  .step { position:relative; }
+  .step.planned { border-style:dashed; opacity:.82; }
+  .step h3 { margin-top:.7rem; font-size:1.05rem; }
+  .step p, .cards p { color:var(--dim); font-size:.93rem; margin-top:.4rem; }
+  .tag { font-family:var(--mono); font-size:.72rem; padding:.12rem .55rem; border-radius:999px; }
+  .tag.ok { color:var(--keep); background:rgba(94,234,212,.12); }
+  .tag.plan { color:#f0c36a; background:rgba(240,195,106,.12); }
+  .cards { display:grid; gap:1rem; margin-top:1.6rem; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); }
+  .cards.four { grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); }
+  .cards h3 { font-size:1.1rem; }
+  .chip { font-size:.75rem; color:var(--c); display:block; margin-bottom:.6rem; }
+  .mini { display:inline-block; margin-top:.9rem; font-size:.8rem; color:var(--fg); background:rgba(0,0,0,.35); border:1px solid rgba(255,255,255,.1); padding:.25rem .6rem; border-radius:8px; }
+  .road { list-style:none; margin-top:1.4rem; padding:.6rem 1.4rem; }
+  .road li { display:flex; gap:1rem; align-items:center; padding:.8rem 0; border-bottom:1px solid rgba(255,255,255,.08); }
+  .road li:last-child { border-bottom:0; }
+  .road em { margin-left:auto; font-style:normal; font-size:.78rem; color:var(--dim); font-family:var(--mono); }
+  .dot { width:.7rem; height:.7rem; border-radius:50%; border:1.5px solid var(--dim); flex:none; }
+  .dot.on { background:var(--c); border-color:var(--c); box-shadow:0 0 10px var(--c); }
+  .final { text-align:center; padding:3rem 1.5rem; }
+  .final .sub { margin-inline:auto; }
+  .final .cta { justify-content:center; }
+  footer { margin-top:4rem; padding-top:1.5rem; border-top:1px solid rgba(255,255,255,.08); display:flex; justify-content:space-between; gap:1rem; flex-wrap:wrap; font-size:.85rem; color:var(--dim); font-family:var(--mono); }
+
+  .hero { display:grid; grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr); gap:3rem; align-items:center; }
+  .term { border-radius:16px; background:rgba(8,10,20,.72); border:1px solid rgba(255,255,255,.14); box-shadow:0 30px 80px -30px rgba(124,140,255,.5); backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px); overflow:hidden; }
+  .tbar { display:flex; gap:.4rem; align-items:center; padding:.7rem 1rem; border-bottom:1px solid rgba(255,255,255,.08); font-family:var(--mono); font-size:.75rem; color:var(--dim); }
+  .tbar i { width:.65rem; height:.65rem; border-radius:50%; background:rgba(255,255,255,.18); }
+  .tbar span { margin-left:.6rem; }
+  .term pre { padding:1.1rem 1.2rem 1.3rem; overflow-x:auto; font-family:var(--mono); font-size:.82rem; line-height:1.8; }
+  .term u { text-decoration:none; color:var(--c); }
+  .l { display:block; opacity:0; animation:show .01s linear var(--d) forwards; }
+  .l.ok { color:var(--keep); } .l.bad { color:var(--drop); } .l.dim { color:var(--dim); }
+  @keyframes show { to { opacity:1; } }
+  .glass { position:relative; }
+  .glass::after { content:""; position:absolute; inset:0; border-radius:inherit; pointer-events:none; opacity:0; transition:opacity .25s;
+    background:radial-gradient(320px circle at var(--mx,50%) var(--my,50%),rgba(124,140,255,.18),transparent 70%); }
+  .glass:hover::after { opacity:1; }
+  .rd { display:block; color:inherit; text-decoration:none; }
+  .rd:hover { border-color:rgba(124,140,255,.5); }
+  .go { display:inline-block; margin-top:.9rem; color:var(--c); font-size:.85rem; font-family:var(--mono); }
+  @media (max-width:860px) { .hero { grid-template-columns:1fr; gap:2.5rem; } }
+
+  h1, h2, h3, .logo { font-family:var(--display); }
+  h1 { font-weight:700; letter-spacing:-.04em; background:linear-gradient(100deg,#fff 0%,#9fb0ff 22%,#c084fc 48%,#5eead4 74%,#fff 100%); background-size:200% 100%;
+    -webkit-background-clip:text; background-clip:text; color:transparent; animation:rise .9s ease-out both, shimmer 9s linear infinite; }
+  @keyframes shimmer { to { background-position:200% 0; } }
+  h2 { font-weight:700; letter-spacing:-.03em; }
+  ::selection { background:rgba(124,140,255,.45); color:#fff; }
+  .btn { position:relative; overflow:hidden; transition:transform .2s, box-shadow .2s; box-shadow:0 8px 30px -10px rgba(94,234,212,.6); }
+  .btn:hover { transform:translateY(-2px); }
+  .btn:not(.ghost)::after { content:""; position:absolute; top:0; left:-60%; width:40%; height:100%; transform:skewX(-20deg); background:rgba(255,255,255,.55); animation:sheen 4.5s ease-in-out infinite; }
+  @keyframes sheen { 0%,60% { left:-60%; } 100% { left:140%; } }
+  .cur { display:inline-block; width:.55em; height:1em; vertical-align:-.15em; background:var(--c); animation:blink 1s steps(1) infinite; }
+  @keyframes blink { 50% { opacity:0; } }
+  .ticker { margin:3rem -1.5rem 0; overflow:hidden; border-block:1px solid rgba(255,255,255,.08); background:rgba(255,255,255,.025); }
+  .track { display:flex; width:max-content; animation:slide 38s linear infinite; }
+  .track span { display:flex; gap:2.4rem; padding:.9rem 1.2rem; font-family:var(--mono); font-size:.8rem; white-space:nowrap; }
+  .track em { font-style:normal; color:var(--drop); } .track strong { font-weight:500; color:var(--keep); }
+  @keyframes slide { to { transform:translateX(-50%); } }
+  .manifesto { margin-top:6rem; }
+  .manifesto h2 { font-size:clamp(2rem,5.4vw,3.8rem); line-height:1.06; max-width:20ch; }
+  .manifesto p { margin-top:1.6rem; max-width:52ch; font-size:1.2rem; color:var(--dim); }
+  .js main > section { opacity:0; transform:translateY(28px); transition:opacity .8s ease, transform .8s cubic-bezier(.2,.7,.2,1); }
+  .js main > section.in { opacity:1; transform:none; }
+  .glass { transition:transform .25s, border-color .25s; }
+  .cards .glass:hover, .step:hover { transform:translateY(-4px); border-color:rgba(255,255,255,.28); }
+  @media (max-width:640px) { .links a:not(.pill) { display:none; } .hero { padding-top:4rem; } }
+  @media (prefers-reduced-motion:reduce) { .orb, h1, .track, .btn::after, .cur { animation:none; } .js main > section { opacity:1; transform:none; transition:none; } .l { opacity:1; animation:none; } .glass::after { display:none; } html { scroll-behavior:auto; } }
+</style>

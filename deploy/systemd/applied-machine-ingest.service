@@ -1,0 +1,39 @@
+# Run the ingest collector as a Linux service.
+#   (cd services/ingest && go build -o ../../bin/ingest .)      # bin/ is git-ignored; build it yourself
+#   sudo useradd --system --home /var/lib/applied-machine ingest
+#   sudo install -D bin/ingest /usr/local/bin/ingest
+#   sudo install -d -m 0750 /etc/applied-machine
+#   echo "INGEST_TOKEN=$(openssl rand -hex 32)" | sudo tee /etc/applied-machine/ingest.env >/dev/null
+#   sudo chmod 0600 /etc/applied-machine/ingest.env
+#   sudo cp deploy/systemd/applied-machine-ingest.service /etc/systemd/system/
+#   sudo systemctl daemon-reload && sudo systemctl enable --now applied-machine-ingest
+# Keep ADDR on 127.0.0.1 and put a TLS reverse proxy in front if agents connect from other machines.
+[Unit]
+Description=Applied Machine trace ingest
+After=network.target
+
+[Service]
+User=ingest
+Environment=ADDR=127.0.0.1:8080
+Environment=TRACES_FILE=/var/lib/applied-machine/traces.jsonl
+EnvironmentFile=-/etc/applied-machine/ingest.env
+StateDirectory=applied-machine
+StateDirectoryMode=0700
+UMask=0077
+ExecStart=/usr/local/bin/ingest
+Restart=on-failure
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictAddressFamilies=AF_INET AF_INET6
+RestrictNamespaces=true
+LockPersonality=true
+CapabilityBoundingSet=
+
+[Install]
+WantedBy=multi-user.target

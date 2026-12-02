@@ -1,0 +1,30 @@
+# One command brings up the whole local stack:  make up   (or: docker compose up --build)
+# Containers run as your own user so files in ./data stay yours (make up sets APP_UID/APP_GID).
+services:
+  ingest:
+    build: ./services/ingest
+    user: "${APP_UID:-1000}:${APP_GID:-1000}"
+    # Published on localhost only. To expose it, put an authenticating reverse proxy
+    # (or set INGEST_TOKEN and use TLS) in front. Never publish it bare to the internet.
+    ports: ["127.0.0.1:8080:8080"]
+    environment:
+      INGEST_TOKEN: "${INGEST_TOKEN:-}"            # set this to require "Authorization: Bearer <token>"
+      INGEST_ALLOW_NO_AUTH: "${INGEST_ALLOW_NO_AUTH:-true}"   # OK for localhost-only dev
+    volumes: ["./data:/data"]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+  tracecore:            # run on demand: docker compose run --rm tracecore /data/traces.jsonl /data/clean.jsonl
+    build: ./crates/tracecore
+    user: "${APP_UID:-1000}:${APP_GID:-1000}"
+    volumes: ["./data:/data"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    profiles: ["tools"]
+  tracetune:            # docker compose run --rm tracetune build --traces /data/clean.jsonl --out /data/dataset.jsonl
+    build: ./packages/tracetune-py
+    user: "${APP_UID:-1000}:${APP_GID:-1000}"
+    volumes: ["./data:/data"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    profiles: ["tools"]

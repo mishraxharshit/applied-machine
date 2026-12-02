@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="749" height="364" viewBox="0 0 749 364" role="img" aria-labelledby="t">
+<title id="t">Same 3 runs: without and with the evidence check</title>
+<rect width="749" height="364" rx="12" fill="#0d1117" stroke="#30363d"/>
+<circle cx="24" cy="22" r="6" fill="#ff5f56"/><circle cx="44" cy="22" r="6" fill="#ffbd2e"/><circle cx="64" cy="22" r="6" fill="#27c93f"/>
+<text x="374" y="27" fill="#8b949e" font-size="12" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif">Same 3 runs: without and with the evidence check</text>
+<g font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="14" xml:space="preserve">
+<text x="22" y="64" fill="#5eead4">$</text><text x="38.8" y="64" fill="#e6edf3">tracetune build --traces runs.jsonl --out dataset.jsonl</text>
+<text x="22" y="86" fill="#c9d1d9">traces read : 3</text>
+<text x="22" y="108" fill="#3fb950">kept        : 1  -&gt; dataset.jsonl</text>
+<text x="22" y="130" fill="#f0883e">dropped     : 2</text>
+<text x="22" y="152" fill="#8b949e">  - duplicate: 2</text>
+<text x="22" y="196" fill="#5eead4">$</text><text x="38.8" y="196" fill="#e6edf3">tracetune build --traces runs.jsonl --out dataset.jsonl \</text>
+<text x="22" y="218" fill="#e6edf3">    --require-evidence read_receiver_receipt=ACKNOWLEDGED --eval-out held-out.jsonl</text>
+<text x="22" y="240" fill="#c9d1d9">traces read : 3</text>
+<text x="22" y="262" fill="#3fb950">kept        : 1  -&gt; dataset2.jsonl</text>
+<text x="22" y="284" fill="#f0883e">dropped     : 2</text>
+<text x="22" y="306" fill="#8b949e">  - no_evidence: 2</text>
+<text x="22" y="328" fill="#f0883e">held out    : 2  -&gt; held-out.jsonl  (not trained on; use as eval cases)</text>
+</g></svg>

@@ -1,0 +1,47 @@
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[project]
+name = "tracetune"
+dynamic = ["version"]            # single source of truth: src/tracetune/__init__.py
+description = "Turn your AI agent's production traces into a clean, scored training dataset."
+readme = "README.md"
+requires-python = ">=3.10"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+authors = [{ name = "Harshit Mishra" }]
+keywords = ["llm", "agents", "traces", "fine-tuning", "dataset", "rlhf", "observability"]
+classifiers = [
+  "Development Status :: 3 - Alpha",
+  "Intended Audience :: Developers",
+  "Intended Audience :: Science/Research",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Topic :: Scientific/Engineering :: Artificial Intelligence",
+  "Topic :: Software Development :: Libraries",
+]
+dependencies = []                # zero runtime deps on purpose
+
+[project.optional-dependencies]
+dev = ["pytest"]
+
+[project.urls]
+Homepage = "https://github.com/mishraxharshit/applied-machine"
+Source = "https://github.com/mishraxharshit/applied-machine"
+Issues = "https://github.com/mishraxharshit/applied-machine/issues"
+Changelog = "https://github.com/mishraxharshit/applied-machine/blob/main/CHANGELOG.md"
+
+[project.scripts]
+tracetune = "tracetune.cli:main"
+
+[tool.hatch.version]
+path = "src/tracetune/__init__.py"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/tracetune"]
+
+[tool.hatch.build.targets.sdist]
+include = ["src", "tests", "examples", "README.md", "LICENSE", "pyproject.toml"]

@@ -1,0 +1,40 @@
+name: Share a failure case or test data
+description: A run where tracetune kept or dropped the wrong thing, or a trace shape that does not import.
+title: "[case] "
+labels: ["scoring", "needs-triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you. Real failure cases are the most useful thing you can send.
+        **Never post real user data, credentials or private logs.** Use synthetic or fully redacted examples only.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What did tracetune do, and what should it have done?
+      description: For example "kept an unsupported 'done' and dropped the honest stop".
+    validations:
+      required: true
+  - type: textarea
+    id: example
+    attributes:
+      label: Minimal example
+      description: A few traces in JSONL (or the command you ran). Keep it as small as you can.
+      render: json
+  - type: input
+    id: command
+    attributes:
+      label: Command and version
+      placeholder: "tracetune build --traces t.jsonl --out d.jsonl   (tracetune --version: 0.1.6)"
+  - type: dropdown
+    id: source
+    attributes:
+      label: Where do your traces come from?
+      options: [tracetune JSONL, Langfuse export, OpenTelemetry, Own logs or database, Other]
+  - type: checkboxes
+    id: safety
+    attributes:
+      label: Data safety
+      options:
+        - label: This example is synthetic or fully redacted. It contains no real user data, secrets or private IDs.
+          required: true
