@@ -16,6 +16,7 @@ A trace is the record of one agent run: the user's request, the tool calls the a
 | Collect traces over HTTP (Go service) | <span class="tag ok">Available</span> |
 | Clean large trace files (Rust tool) | <span class="tag ok">Available</span> |
 | Score, deduplicate, and export a dataset (Python tool) | <span class="tag ok">Available</span> |
+| Audit report (`tracetune report`) | <span class="tag ok">Available</span> |
 | Evidence check before training (`--require-evidence`) | <span class="tag ok">Available</span> |
 | Scrub secrets and obvious personal data | <span class="tag ok">Available</span> |
 | Import from Langfuse | <span class="tag plan">Beta</span> |
@@ -32,6 +33,7 @@ A trace is the record of one agent run: the user's request, the tool calls the a
 |---|---|
 | [Quickstart](quickstart/) | Install tracetune and build your first dataset in a minute. |
 | [Require evidence of success](require-evidence/) | Train only on runs whose success is confirmed, and keep the rest for evaluation. |
+| [Audit report](report/) | A self-contained HTML report of what your traces show. |
 | [Scrub secrets and personal data](scrub-data/) | Redact keys, emails, phone numbers and more before training. |
 | [Import from Langfuse](import-langfuse/) | Convert a Langfuse export into traces (beta). |
 | [How it works](architecture/) | The improvement loop, the components, and how data moves between them. |

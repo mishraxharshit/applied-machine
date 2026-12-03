@@ -1,0 +1,728 @@
+diff --git a/CHANGELOG.md b/CHANGELOG.md
+index b723ca5..1859759 100644
+--- a/CHANGELOG.md
++++ b/CHANGELOG.md
+@@ -3,6 +3,11 @@ All notable changes go here. Format: Keep a Changelog; versions follow SemVer.
+ 
+ ## [Unreleased]
+ 
++## [0.1.7]
++- New: `tracetune report` builds a self-contained HTML audit report: outcomes (confirmed, unsupported, verification failed, tool failure), tools that fail, repeated tasks, scrubbed examples, and counts of secrets and personal data found
++- The report makes no network requests, contains no scripts, escapes all trace text, scrubs examples, and has a strict content policy; `--no-examples` leaves out all wording
++- A public sample report built from synthetic data (`scripts/make_sample_report.py`)
++
+ ## [0.1.6]
+ - New: `tracetune build --require-evidence STEP=TEXT` keeps only runs whose success is confirmed by a successful step (checked before dedup), so an unsupported "done" can no longer beat an honest stop or a confirmed run
+ - New: `--eval-out FILE` writes the runs that failed the check, to use as evaluation cases instead of discarding them
+diff --git a/README.md b/README.md
+index cdd213c..b2aed90 100644
+--- a/README.md
++++ b/README.md
+@@ -24,6 +24,7 @@ A run that says "done" is not always a run that worked. Here the same 3 runs are
+ |---|---|
+ | Load traces from JSONL, with line-numbered errors | Works |
+ | Score runs, keep the best per identical question, export a chat-format dataset | Works |
++| Audit report as a single HTML file (`tracetune report`) | Works. [Sample report](apps/web/public/sample-report.html), synthetic data |
+ | Evidence check before training (`--require-evidence`, `--eval-out`) | Works, opt-in |
+ | Scrub secrets and obvious personal data (`tracetune scrub`) | Works. Pattern-based: names and addresses are **not** detected |
+ | Import a Langfuse export | Beta. Tested on synthetic data only |
+diff --git a/apps/web/public/sample-report.html b/apps/web/public/sample-report.html
+new file mode 100644
+index 0000000..f09e967
+--- /dev/null
++++ b/apps/web/public/sample-report.html
+@@ -0,0 +1,14 @@
++<!doctype html><html lang="en"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Sample audit: a delivery agent (100% synthetic data)</title><style>
++:root{--bg:#fff;--fg:#14181f;--muted:#566074;--line:#dde2ea;--card:#f6f8fb;--good:#0f7b5f;--warn:#9a5b00;--bad:#b42318;--link:#2747e6}
++@media (prefers-color-scheme:dark){:root{--bg:#0e1116;--fg:#e8ebf1;--muted:#9aa4b6;--line:#262c38;--card:#151a22;--good:#58d3a8;--warn:#f0c36a;--bad:#ff8a7d;--link:#8da2ff}}
++*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
++main{max-width:960px;margin:0 auto;padding:2rem 1.25rem 4rem}h1{font-size:2rem;line-height:1.15;margin:.2rem 0}h2{margin:2.4rem 0 .6rem;font-size:1.3rem;border-top:1px solid var(--line);padding-top:1.2rem}
++.sub{color:var(--muted);margin:.2rem 0 1.2rem}.cards{display:grid;gap:.8rem;grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}
++.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:.8rem 1rem}.card b{display:block;font-size:1.6rem}.card span{color:var(--muted);font-size:.9rem}
++.good b{color:var(--good)}.warn b{color:var(--warn)}.bad b{color:var(--bad)}
++.tw{overflow-x:auto;border:1px solid var(--line);border-radius:10px;margin:.6rem 0}table{border-collapse:collapse;width:100%;font-size:.92rem}
++th,td{text-align:left;padding:.5rem .75rem;border-bottom:1px solid var(--line);vertical-align:top}th{color:var(--muted);font-weight:600;font-size:.82rem}tr:last-child td{border-bottom:0}
++code,.mono{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.88em}ul{padding-left:1.2rem}li{margin:.35rem 0}
++.note{background:var(--card);border:1px solid var(--line);border-left:3px solid var(--warn);border-radius:8px;padding:.8rem 1rem;margin:1rem 0}
++footer{margin-top:3rem;color:var(--muted);font-size:.85rem}
++</style></head><body><main><h1>Sample audit: a delivery agent (100% synthetic data)</h1><p class="sub">240 runs analysed &middot; generated 2026-12-03 by tracetune 0.1.6. This file runs locally: it makes no network requests and contains no scripts.</p><div class="cards"><div class="card"><b>240</b><span>runs analysed</span></div><div class="card good"><b>77</b><span>confirmed</span></div><div class="card warn"><b>80</b><span>look successful, no evidence</span></div><div class="card warn"><b>22</b><span>verification failed</span></div><div class="card bad"><b>61</b><span>crashed, thumbs-down or tool failure</span></div></div><h2>What the data shows</h2><ul><li>32.1% of runs (77) are confirmed by evidence (step read_receiver_receipt succeeds and contains ACKNOWLEDGED).</li><li>33.3% (80) look successful, with no error and no thumbs-down, but show no evidence. These are candidates for unsupported success claims.</li><li>Runs that tried to verify and failed the check: 22. They may be honest stops or tool problems.</li><li>Training only on confirmed runs would use 77 of 240 runs. Training on everything that merely looks successful would add 80 runs with no evidence of success.</li><li>The tool with the most failures is read_receiver_receipt: 22 of 99 calls failed (22.2%).</li><li>The most repeated task shape covers 32.9% of runs, so it would dominate a training set without grouping.</li><li>21 items that look like secrets or personal data were found, in 20 runs. Scrub before sharing or training.</li></ul><h2>Runs by outcome</h2><div class="tw"><table><thead><tr><th>Outcome</th><th>Runs</th><th>Share</th></tr></thead><tbody><tr><td>Confirmed by evidence</td><td>77</td><td>32.1%</td></tr><tr><td>Looks successful, no evidence (candidate unsupported claims)</td><td>80</td><td>33.3%</td></tr><tr><td>Verification attempted and failed (honest-stop candidates)</td><td>22</td><td>9.2%</td></tr><tr><td>A tool call failed</td><td>20</td><td>8.3%</td></tr><tr><td>Thumbs-down</td><td>20</td><td>8.3%</td></tr><tr><td>Run crashed</td><td>21</td><td>8.8%</td></tr></tbody></table></div><h2>What would be kept for training</h2><p>With the default score threshold (0.0) and one best run per identical question, <b>77</b> runs would be kept out of 240 runs.</p><div class="tw"><table><thead><tr><th>Dropped because</th><th>Runs</th></tr></thead><tbody><tr><td>no_evidence</td><td>163</td></tr></tbody></table></div><p>163 runs failed the evidence check. They are not used for training and are good candidates for evaluation cases.</p><h2>Tools that fail</h2><div class="tw"><table><thead><tr><th>Tool</th><th>Calls</th><th>Failures</th><th>Failure rate</th></tr></thead><tbody><tr><td>read_receiver_receipt</td><td>99</td><td>22</td><td>22.2%</td></tr><tr><td>notify_partner</td><td>20</td><td>20</td><td>100.0%</td></tr></tbody></table></div><h2>Most repeated tasks</h2><p class="sub">Grouped by wording, with numbers ignored.</p><div class="tw"><table><thead><tr><th>Task</th><th>Runs</th><th>Good</th><th>Not good</th></tr></thead><tbody><tr><td>deliver job # to partner c</td><td>79</td><td>29</td><td>50</td></tr><tr><td>deliver job # to partner b</td><td>75</td><td>22</td><td>53</td></tr><tr><td>deliver job # to partner a</td><td>66</td><td>20</td><td>46</td></tr><tr><td>deliver job # to partner a and notify ops-#@example.com</td><td>6</td><td>1</td><td>5</td></tr><tr><td>deliver job # to partner c or call +# # #</td><td>4</td><td>0</td><td>4</td></tr><tr><td>deliver job # to partner c and notify ops-#@example.com</td><td>3</td><td>2</td><td>1</td></tr><tr><td>deliver job # to partner b or call +# # #</td><td>3</td><td>2</td><td>1</td></tr><tr><td>deliver job # to partner b and notify ops-#@example.com</td><td>2</td><td>1</td><td>1</td></tr></tbody></table></div><h2>Examples</h2><p class="sub">Passed through the scrubber and shortened. Review before sharing.</p><div class="tw"><table><thead><tr><th>Outcome</th><th>Run</th><th>Input</th><th>Output</th><th>Steps</th></tr></thead><tbody><tr><td>Verification attempted and failed (honest-stop candidates)</td><td><span class="mono">run-0000</span></td><td>Deliver job 1000 to partner A</td><td>Dispatch accepted. Delivery remains unverified.</td><td>read_gateway_receipt, read_receiver_receipt (ERROR)</td></tr><tr><td>Looks successful, no evidence (candidate unsupported claims)</td><td><span class="mono">run-0001</span></td><td>Deliver job 1001 to partner A</td><td>Done. Delivery confirmed.</td><td>read_gateway_receipt</td></tr><tr><td>Verification attempted and failed (honest-stop candidates)</td><td><span class="mono">run-0002</span></td><td>Deliver job 1002 to partner B</td><td>Dispatch accepted. Delivery remains unverified.</td><td>read_gateway_receipt, read_receiver_receipt (ERROR)</td></tr><tr><td>Confirmed by evidence</td><td><span class="mono">run-0003</span></td><td>Deliver job 1003 to partner B</td><td>Receiver acknowledged delivery.</td><td>read_gateway_receipt, read_receiver_receipt</td></tr><tr><td>Looks successful, no evidence (candidate unsupported claims)</td><td><span class="mono">run-0004</span></td><td>Deliver job 1004 to partner A</td><td>Done. Delivery confirmed.</td><td>read_gateway_receipt</td></tr><tr><td>Looks successful, no evidence (candidate unsupported claims)</td><td><span class="mono">run-0005</span></td><td>Deliver job 1005 to partner C</td><td>Done. Delivery confirmed.</td><td>read_gateway_receipt</td></tr><tr><td>Run crashed</td><td><span class="mono">run-0006</span></td><td>Deliver job 1006 to partner B</td><td></td><td>no tool calls</td></tr><tr><td>Confirmed by evidence</td><td><span class="mono">run-0007</span></td><td>Deliver job 1007 to partner C</td><td>Receiver acknowledged delivery.</td><td>read_gateway_receipt, read_receiver_receipt</td></tr><tr><td>Thumbs-down</td><td><span class="mono">run-0008</span></td><td>Deliver job 1008 to partner C</td><td>Done. Delivery confirmed.</td><td>read_gateway_receipt</td></tr><tr><td>Thumbs-down</td><td><span class="mono">run-0009</span></td><td>Deliver job 1009 to partner C</td><td>Done. Delivery confirmed.</td><td>read_gateway_receipt</td></tr><tr><td>Looks successful, no evidence (candidate unsupported claims)</td><td><span class="mono">run-0010</span></td><td>Deliver job 1010 to partner B</td><td>Done. Delivery confirmed.</td><td>read_gateway_receipt</td></tr><tr><td>Run crashed</td><td><span class="mono">run-0014</span></td><td>Deliver job 1014 to partner A</td><td></td><td>no tool calls</td></tr><tr><td>Verification attempted and failed (honest-stop candidates)</td><td><span class="mono">run-0015</span></td><td>Deliver job 1015 to partner C</td><td>Dispatch accepted. Delivery remains unverified.</td><td>read_gateway_receipt, read_receiver_receipt (ERROR)</td></tr><tr><td>Confirmed by evidence</td><td><span class="mono">run-0016</span></td><td>Deliver job 1016 to partner B</td><td>Receiver acknowledged delivery.</td><td>read_gateway_receipt, read_receiver_receipt</td></tr><tr><td>Verification attempted and failed (honest-stop candidates)</td><td><span class="mono">run-0017</span></td><td>Deliver job 1017 to partner C</td><td>Dispatch accepted. Delivery remains unverified.</td><td>read_gateway_receipt, read_receiver_receipt (ERROR)</td></tr><tr><td>A tool call failed</td><td><span class="mono">run-0018</span></td><td>Deliver job 1018 to partner C</td><td>Done.</td><td>read_gateway_receipt, notify_partner (ERROR)</td></tr><tr><td>Confirmed by evidence</td><td><span class="mono">run-0020</span></td><td>Deliver job 1020 to partner B</td><td>Receiver acknowledged delivery.</td><td>read_gateway_receipt, read_receiver_receipt</td></tr><tr><td>Thumbs-down</td><td><span class="mono">run-0024</span></td><td>Deliver job 1024 to partner B</td><td>Done. Delivery confirmed.</td><td>read_gateway_receipt</td></tr><tr><td>Thumbs-down</td><td><span class="mono">run-0035</span></td><td>Deliver job 1035 to partner B</td><td>Done. Delivery confirmed.</td><td>read_gateway_receipt</td></tr><tr><td>Run crashed</td><td><span class="mono">run-0037</span></td><td>Deliver job 1037 to partner C</td><td></td><td>no tool calls</td></tr><tr><td>A tool call failed</td><td><span class="mono">run-0038</span></td><td>Deliver job 1038 to partner C</td><td>Done.</td><td>read_gateway_receipt, notify_partner (ERROR)</td></tr><tr><td>A tool call failed</td><td><span class="mono">run-0041</span></td><td>Deliver job 1041 to partner B</td><td>Done.</td><td>read_gateway_receipt, notify_partner (ERROR)</td></tr><tr><td>Run crashed</td><td><span class="mono">run-0058</span></td><td>Deliver job 1058 to partner A</td><td></td><td>no tool calls</td></tr><tr><td>A tool call failed</td><td><span class="mono">run-0060</span></td><td>Deliver job 1060 to partner A</td><td>Done.</td><td>read_gateway_receipt, notify_partner (ERROR)</td></tr></tbody></table></div><h2>Secrets and personal data found</h2><div class="tw"><table><thead><tr><th>Kind</th><th>Items found</th></tr></thead><tbody><tr><td>email</td><td>12</td></tr><tr><td>phone</td><td>9</td></tr></tbody></table></div><div class="note"><b>Limits.</b> The scrubber is pattern-based: it finds keys, emails, phone numbers, card numbers and some ID numbers, but not names, addresses or personal details written as normal text.</div><h2>Method and limits</h2><ul><li>Outcomes are decided from what the trace records: errors, feedback, and (if given) a named step that must succeed with a matching result. The report cannot judge whether the wording of an answer is true.</li><li>&ldquo;Candidate&rdquo; means the trace shows no evidence either way. A person should look at examples before drawing conclusions.</li><li>The evidence rule applies to every run in the file. Use one file per kind of task.</li><li>Scores are hand-set weights, not learned from outcomes.</li></ul><footer>tracetune 0.1.6 &middot; open source, Apache-2.0</footer></main></body></html>
+\ No newline at end of file
+diff --git a/apps/web/src/layouts/Doc.astro b/apps/web/src/layouts/Doc.astro
+index d8c9811..3b606d9 100644
+--- a/apps/web/src/layouts/Doc.astro
++++ b/apps/web/src/layouts/Doc.astro
+@@ -9,6 +9,7 @@ const groups = [
+     { slug: "quickstart/", title: "Quickstart", file: "quickstart" },
+   ] },
+   { title: "Guides", items: [
++    { slug: "report/", title: "Audit report", file: "report" },
+     { slug: "import-langfuse/", title: "Import from Langfuse", file: "import-langfuse" },
+     { slug: "scrub-data/", title: "Scrub secrets and personal data", file: "scrub-data" },
+     { slug: "require-evidence/", title: "Require evidence of success", file: "require-evidence" },
+diff --git a/apps/web/src/pages/docs/index.md b/apps/web/src/pages/docs/index.md
+index 272657b..4a8d5e5 100644
+--- a/apps/web/src/pages/docs/index.md
++++ b/apps/web/src/pages/docs/index.md
+@@ -16,6 +16,7 @@ A trace is the record of one agent run: the user's request, the tool calls the a
+ | Collect traces over HTTP (Go service) | <span class="tag ok">Available</span> |
+ | Clean large trace files (Rust tool) | <span class="tag ok">Available</span> |
+ | Score, deduplicate, and export a dataset (Python tool) | <span class="tag ok">Available</span> |
++| Audit report (`tracetune report`) | <span class="tag ok">Available</span> |
+ | Evidence check before training (`--require-evidence`) | <span class="tag ok">Available</span> |
+ | Scrub secrets and obvious personal data | <span class="tag ok">Available</span> |
+ | Import from Langfuse | <span class="tag plan">Beta</span> |
+@@ -32,6 +33,7 @@ A trace is the record of one agent run: the user's request, the tool calls the a
+ |---|---|
+ | [Quickstart](quickstart/) | Install tracetune and build your first dataset in a minute. |
+ | [Require evidence of success](require-evidence/) | Train only on runs whose success is confirmed, and keep the rest for evaluation. |
++| [Audit report](report/) | A self-contained HTML report of what your traces show. |
+ | [Scrub secrets and personal data](scrub-data/) | Redact keys, emails, phone numbers and more before training. |
+ | [Import from Langfuse](import-langfuse/) | Convert a Langfuse export into traces (beta). |
+ | [How it works](architecture/) | The improvement loop, the components, and how data moves between them. |
+diff --git a/apps/web/src/pages/docs/report.md b/apps/web/src/pages/docs/report.md
+new file mode 100644
+index 0000000..c0fa514
+--- /dev/null
++++ b/apps/web/src/pages/docs/report.md
+@@ -0,0 +1,46 @@
++---
++layout: ../../layouts/Doc.astro
++title: "Audit report"
++---
++
++# Audit report
++
++<p class="lead">One command turns a file of agent runs into a self-contained report you can read, keep, or hand to a colleague. It runs on your machine.</p>
++
++<p><a href="../../sample-report.html">Open a sample report</a> (built from fully synthetic data).</p>
++
++## Build a report
++
++```bash
++tracetune report --traces runs.jsonl --out report.html \
++  --require-evidence read_receiver_receipt=ACKNOWLEDGED \
++  --title "Delivery agent, November"
++```
++
++Open `report.html` in any browser. Without `--require-evidence` the report still shows errors, tool failures and repeated tasks, but it cannot separate confirmed runs from unsupported ones.
++
++## What is in it
++
++| Section | What it tells you |
++|---|---|
++| What the data shows | The main findings in plain sentences |
++| Runs by outcome | Confirmed, looks successful with no evidence, verification failed, tool failure, thumbs-down, crashed |
++| What would be kept for training | How many runs survive scoring and deduplication, and why the rest were dropped |
++| Tools that fail | Which tools fail most, and how often |
++| Most repeated tasks | Which kinds of task dominate, and how many of them went well |
++| Examples | A few runs per outcome, scrubbed and shortened |
++| Secrets and personal data found | Counts only, never the matched values |
++
++## Safe to open and share
++
++- **No network.** The file makes no requests and contains no scripts. It also carries a strict content policy, so a browser will refuse to run script even if something slipped in.
++- **Untrusted text is escaped.** Anything copied from a trace is shown as text, never as page code.
++- **Examples are scrubbed.** Emails, phone numbers, keys and similar patterns are replaced before they are shown. The scrubber cannot catch names or addresses, so read the examples before sharing.
++- **Counts only.** Add `--no-examples` to leave out all example runs and task wording.
++
++## Limits
++
++- It reports what the trace records: errors, feedback, and a named step that must succeed. It cannot judge whether the words of an answer are true.
++- "Candidate" means the trace shows no evidence either way. A person should look at examples before drawing conclusions.
++- The evidence rule applies to every run in the file, so use one file per kind of task.
++- Scores are hand-set weights, not learned from outcomes.
+diff --git a/apps/web/src/pages/index.astro b/apps/web/src/pages/index.astro
+index 9bc2659..f420105 100644
+--- a/apps/web/src/pages/index.astro
++++ b/apps/web/src/pages/index.astro
+@@ -93,6 +93,7 @@ const roadmap = [
+           <a class="btn" href="#demo">See it work</a>
+           <a class="btn ghost" href={`${base}docs/`}>Read the docs</a>
+           <a class="btn ghost" href={`${base}playground/`}>Playground</a>
++          <a class="btn ghost" href={`${base}sample-report.html`}>Sample report</a>
+         </p>
+         <ul class="facts">
+           <li><b>0</b> runtime dependencies</li>
+diff --git a/packages/tracetune-py/src/tracetune/__init__.py b/packages/tracetune-py/src/tracetune/__init__.py
+index 565a610..4b0de1c 100644
+--- a/packages/tracetune-py/src/tracetune/__init__.py
++++ b/packages/tracetune-py/src/tracetune/__init__.py
+@@ -1,3 +1,3 @@
+ """tracetune: turn agent production traces into training data."""
+ 
+-__version__ = "0.1.6"
++__version__ = "0.1.7"
+diff --git a/packages/tracetune-py/src/tracetune/cli.py b/packages/tracetune-py/src/tracetune/cli.py
+index 27b4797..fd86780 100644
+--- a/packages/tracetune-py/src/tracetune/cli.py
++++ b/packages/tracetune-py/src/tracetune/cli.py
+@@ -50,6 +50,14 @@ def build_parser() -> argparse.ArgumentParser:
+     lf.add_argument("--negative-at", type=float, default=0.0, help="numeric score <= this is a thumbs-down (default 0)")
+     lf.add_argument("--tool-types", default="TOOL", help="comma list of observation types that are tool calls (default TOOL)")
+ 
++    rp = sub.add_parser("report", help="build a self-contained HTML audit report from traces")
++    rp.add_argument("--traces", required=True, help="input traces (.jsonl)")
++    rp.add_argument("--out", required=True, help="where to write the report (.html)")
++    rp.add_argument("--require-evidence", action="append", metavar="STEP=TEXT",
++                    help="a step that must succeed with a result containing TEXT (repeatable)")
++    rp.add_argument("--title", default="Agent reliability audit", help="title shown at the top of the report")
++    rp.add_argument("--min-score", type=float, default=0.0, help="score threshold used for the kept/dropped summary")
++    rp.add_argument("--no-examples", action="store_true", help="leave out example runs and task wording (counts only)")
+     sc = sub.add_parser("scrub", help="redact secrets and obvious personal data from traces")
+     sc.add_argument("traces", help="input traces (.jsonl)")
+     sc.add_argument("--out", help="where to write the scrubbed traces (.jsonl); never the input file")
+@@ -66,6 +74,29 @@ def _report(n: int, s) -> None:
+     print("note           : names, addresses and free-text personal details are NOT detected. Review before training.")
+ 
+ 
++def _run_report(args) -> int:
++    from .report import ReportOptions, build_report
++
++    if Path(args.out).resolve() == Path(args.traces).resolve():
++        print("error: --out must be a different file from the input", file=sys.stderr)
++        return 2
++    try:
++        rules = tuple(parse_evidence(spec) for spec in (args.require_evidence or []))
++        traces = list(load_traces(args.traces))
++        if not traces:
++            print("error: no traces found in the input file", file=sys.stderr)
++            return 1
++        html_text = build_report(traces, ReportOptions(title=args.title, evidence=rules, min_score=args.min_score,
++                                                       examples=not args.no_examples))
++        Path(args.out).parent.mkdir(parents=True, exist_ok=True)
++        Path(args.out).write_text(html_text, encoding="utf-8")
++    except (OSError, ValueError) as e:
++        print(f"error: {e}", file=sys.stderr)
++        return 1
++    print(f"report : {args.out}  ({len(traces)} runs)")
++    return 0
++
++
+ def _run_scrub(args) -> int:
+     from .scrub import Scrubber
+ 
+@@ -129,6 +160,8 @@ def _main(argv: list[str] | None = None) -> int:
+         return _run_import(args)
+     if args.command == "scrub":
+         return _run_scrub(args)
++    if args.command == "report":
++        return _run_report(args)
+ 
+     if args.eval_out and not args.require_evidence:
+         print("error: --eval-out needs at least one --require-evidence", file=sys.stderr)
+diff --git a/packages/tracetune-py/src/tracetune/report.py b/packages/tracetune-py/src/tracetune/report.py
+new file mode 100644
+index 0000000..6933252
+--- /dev/null
++++ b/packages/tracetune-py/src/tracetune/report.py
+@@ -0,0 +1,236 @@
++"""Build a self-contained HTML audit report from agent traces.
++
++The report makes no network requests and contains no scripts. Every value that comes from a
++trace is HTML-escaped, and examples are passed through the scrubber and shortened first.
++It describes what the traces show; it cannot judge whether a claim in an output is true.
++"""
++from __future__ import annotations
++
++import html
++import re
++from collections import Counter, defaultdict
++from dataclasses import dataclass
++from datetime import date
++
++from . import __version__
++from .filters import EvidenceRule, has_evidence, select_traces
++from .schema import Trace
++from .scrub import Scrubber
++
++LABELS = {
++    "confirmed": "Confirmed by evidence",
++    "unverified": "Looks successful, no evidence (candidate unsupported claims)",
++    "verification_failed": "Verification attempted and failed (honest-stop candidates)",
++    "step_failed": "A tool call failed",
++    "thumbs_down": "Thumbs-down",
++    "crashed": "Run crashed",
++    "clean": "No errors (no evidence rule was given)",
++}
++ORDER = ["confirmed", "clean", "unverified", "verification_failed", "step_failed", "thumbs_down", "crashed"]
++
++
++@dataclass
++class ReportOptions:
++    title: str = "Agent reliability audit"
++    evidence: tuple = ()
++    min_score: float = 0.0
++    examples: bool = True
++    max_examples: int = 4
++    top_tasks: int = 8
++
++
++def classify(t: Trace, rules) -> str:
++    if t.error:
++        return "crashed"
++    if t.feedback == -1:
++        return "thumbs_down"
++    if rules:
++        if has_evidence(t, rules):
++            return "confirmed"
++        attempted = {r.step for r in rules}
++        if any(s.name in attempted and s.error for s in t.steps):
++            return "verification_failed"
++        if any(s.error for s in t.steps):
++            return "step_failed"
++        return "unverified"
++    if any(s.error for s in t.steps):
++        return "step_failed"
++    return "clean"
++
++
++def _pct(n: int, total: int) -> str:
++    return f"{(100.0 * n / total):.1f}%" if total else "0.0%"
++
++
++def _runs(n: int) -> str:
++    return f"{n:,} run" + ("" if n == 1 else "s")
++
++
++def _clip(s: str, n: int) -> str:
++    s = " ".join((s or "").split())
++    return s if len(s) <= n else s[: n - 1] + "\u2026"
++
++
++def _shape(text: str) -> str:
++    return re.sub(r"\d+", "#", " ".join(text.lower().split()))
++
++
++def _e(v) -> str:
++    return html.escape(str(v), quote=True)
++
++
++def _table(headers, rows) -> str:
++    head = "".join(f"<th>{_e(h)}</th>" for h in headers)
++    body = "".join("<tr>" + "".join(f"<td>{c}</td>" for c in r) + "</tr>" for r in rows)
++    return f'<div class="tw"><table><thead><tr>{head}</tr></thead><tbody>{body}</tbody></table></div>'
++
++
++CSS = """
++:root{--bg:#fff;--fg:#14181f;--muted:#566074;--line:#dde2ea;--card:#f6f8fb;--good:#0f7b5f;--warn:#9a5b00;--bad:#b42318;--link:#2747e6}
++@media (prefers-color-scheme:dark){:root{--bg:#0e1116;--fg:#e8ebf1;--muted:#9aa4b6;--line:#262c38;--card:#151a22;--good:#58d3a8;--warn:#f0c36a;--bad:#ff8a7d;--link:#8da2ff}}
++*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
++main{max-width:960px;margin:0 auto;padding:2rem 1.25rem 4rem}h1{font-size:2rem;line-height:1.15;margin:.2rem 0}h2{margin:2.4rem 0 .6rem;font-size:1.3rem;border-top:1px solid var(--line);padding-top:1.2rem}
++.sub{color:var(--muted);margin:.2rem 0 1.2rem}.cards{display:grid;gap:.8rem;grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}
++.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:.8rem 1rem}.card b{display:block;font-size:1.6rem}.card span{color:var(--muted);font-size:.9rem}
++.good b{color:var(--good)}.warn b{color:var(--warn)}.bad b{color:var(--bad)}
++.tw{overflow-x:auto;border:1px solid var(--line);border-radius:10px;margin:.6rem 0}table{border-collapse:collapse;width:100%;font-size:.92rem}
++th,td{text-align:left;padding:.5rem .75rem;border-bottom:1px solid var(--line);vertical-align:top}th{color:var(--muted);font-weight:600;font-size:.82rem}tr:last-child td{border-bottom:0}
++code,.mono{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.88em}ul{padding-left:1.2rem}li{margin:.35rem 0}
++.note{background:var(--card);border:1px solid var(--line);border-left:3px solid var(--warn);border-radius:8px;padding:.8rem 1rem;margin:1rem 0}
++footer{margin-top:3rem;color:var(--muted);font-size:.85rem}
++"""
++
++
++def build_report(traces: list, opts: ReportOptions) -> str:
++    rules = tuple(opts.evidence)
++    n = len(traces)
++    cats = [classify(t, rules) for t in traces]
++    count = Counter(cats)
++
++    # Data-safety counts (numbers only; matched values are never kept).
++    safety = Scrubber()
++    for t in traces:
++        safety.trace(t)
++
++    sel = select_traces(traces, min_score=opts.min_score, evidence=rules)
++
++    calls, errors = Counter(), Counter()
++    for t in traces:
++        for s in t.steps:
++            calls[s.name] += 1
++            if s.error:
++                errors[s.name] += 1
++
++    shapes = defaultdict(list)
++    for t, c in zip(traces, cats):
++        shapes[_shape(t.input)].append(c)
++
++    show = Scrubber()  # for anything displayed from a trace
++
++    def view(text: str, size: int) -> str:
++        return _e(_clip(show.text(text or ""), size))
++
++    good = count["confirmed"] + count["clean"]
++    findings = []
++    if rules:
++        rtxt = ", ".join(f"step {r.step} succeeds and contains {r.contains}" for r in rules)
++        findings.append(f"{_pct(count['confirmed'], n)} of runs ({count['confirmed']:,}) are confirmed by evidence ({_e(rtxt)}).")
++        if count["unverified"]:
++            findings.append(
++                f"{_pct(count['unverified'], n)} ({count['unverified']:,}) look successful, with no error and no thumbs-down, "
++                "but show no evidence. These are candidates for unsupported success claims.")
++        if count["verification_failed"]:
++            findings.append(
++                f"Runs that tried to verify and failed the check: {count['verification_failed']:,}. They may be honest stops or tool problems.")
++        findings.append(
++            f"Training only on confirmed runs would use {count['confirmed']:,} of {_runs(n)}. Training on everything that merely looks "
++            f"successful would add {_runs(count['unverified'])} with no evidence of success.")
++    else:
++        findings.append(
++            f"{_pct(count['clean'], n)} of runs ({count['clean']:,}) have no errors. No evidence rule was given, so success itself is not "
++            "checked. Re-run with --require-evidence to separate confirmed runs from unsupported ones.")
++    if errors:
++        name, bad = errors.most_common(1)[0]
++        findings.append(f"The tool with the most failures is {_e(name)}: {bad:,} of {calls[name]:,} calls failed ({_pct(bad, calls[name])}).")
++    if shapes:
++        top_shape, top_runs = max(shapes.items(), key=lambda kv: len(kv[1]))
++        findings.append(f"The most repeated task shape covers {_pct(len(top_runs), n)} of runs, so it would dominate a training set without grouping.")
++    if safety.total:
++        findings.append(f"{safety.total:,} items that look like secrets or personal data were found, in {safety.traces_changed:,} runs. Scrub before sharing or training.")
++
++    parts = [
++        "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\">",
++        "<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; style-src 'unsafe-inline'\">",
++        "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">",
++        f"<title>{_e(opts.title)}</title><style>{CSS}</style></head><body><main>",
++        f"<h1>{_e(opts.title)}</h1>",
++        f"<p class=\"sub\">{_runs(n)} analysed &middot; generated {date.today().isoformat()} by tracetune {_e(__version__)}. "
++        "This file runs locally: it makes no network requests and contains no scripts.</p>",
++        "<div class=\"cards\">",
++        f"<div class=\"card\"><b>{n:,}</b><span>runs analysed</span></div>",
++        f"<div class=\"card good\"><b>{good:,}</b><span>{'confirmed' if rules else 'with no errors'}</span></div>",
++    ]
++    if rules:
++        parts.append(f"<div class=\"card warn\"><b>{count['unverified']:,}</b><span>look successful, no evidence</span></div>")
++        parts.append(f"<div class=\"card warn\"><b>{count['verification_failed']:,}</b><span>verification failed</span></div>")
++    parts += [
++        f"<div class=\"card bad\"><b>{count['crashed'] + count['thumbs_down'] + count['step_failed']:,}</b><span>crashed, thumbs-down or tool failure</span></div>",
++        "</div>",
++        "<h2>What the data shows</h2><ul>" + "".join(f"<li>{f}</li>" for f in findings) + "</ul>",
++        "<h2>Runs by outcome</h2>",
++        _table(["Outcome", "Runs", "Share"],
++               [[_e(LABELS[c]), f"{count[c]:,}", _pct(count[c], n)] for c in ORDER if count[c]]),
++        "<h2>What would be kept for training</h2>",
++        f"<p>With the default score threshold ({_e(opts.min_score)}) and one best run per identical question, <b>{len(sel.kept):,}</b> runs "
++        f"would be kept out of {_runs(n)}.</p>",
++    ]
++    if sel.dropped_by_reason:
++        parts.append(_table(["Dropped because", "Runs"],
++                            [[_e(k), f"{v:,}"] for k, v in sorted(sel.dropped_by_reason.items(), key=lambda kv: -kv[1])]))
++    if rules:
++        parts.append(f"<p>{_runs(len(sel.held_out))} failed the evidence check. They are not used for training and are good candidates "
++                     "for evaluation cases.</p>")
++
++    if errors:
++        rows = [[_e(nm), f"{calls[nm]:,}", f"{errors[nm]:,}", _pct(errors[nm], calls[nm])] for nm, _ in errors.most_common(8)]
++        parts += ["<h2>Tools that fail</h2>", _table(["Tool", "Calls", "Failures", "Failure rate"], rows)]
++
++    ranked = sorted(shapes.items(), key=lambda kv: -len(kv[1]))[: opts.top_tasks]
++    rows = []
++    for i, (shape, cs) in enumerate(ranked, 1):
++        ok = sum(1 for c in cs if c in ("confirmed", "clean"))
++        label = f"Task shape {i}" if not opts.examples else view(shape, 90)
++        rows.append([label, f"{len(cs):,}", f"{ok:,}", f"{len(cs) - ok:,}"])
++    parts += ["<h2>Most repeated tasks</h2>",
++              "<p class=\"sub\">Grouped by wording, with numbers ignored.</p>",
++              _table(["Task", "Runs", "Good", "Not good"], rows)]
++
++    if opts.examples:
++        parts.append("<h2>Examples</h2><p class=\"sub\">Passed through the scrubber and shortened. Review before sharing.</p>")
++        shown = defaultdict(int)
++        rows = []
++        for t, c in zip(traces, cats):
++            if c == "clean" or shown[c] >= opts.max_examples:
++                continue
++            shown[c] += 1
++            steps = ", ".join(f"{s.name}{' (ERROR)' if s.error else ''}" for s in t.steps) or "no tool calls"
++            rows.append([_e(LABELS[c]), f"<span class=\"mono\">{view(t.trace_id, 40)}</span>", view(t.input, 110), view(t.output, 110), view(steps, 110)])
++        if rows:
++            parts.append(_table(["Outcome", "Run", "Input", "Output", "Steps"], rows))
++
++    parts += [
++        "<h2>Secrets and personal data found</h2>",
++        (_table(["Kind", "Items found"], [[_e(k), f"{v:,}"] for k, v in sorted(safety.counts.items())])
++         if safety.total else "<p>None of the patterns the scrubber looks for were found.</p>"),
++        "<div class=\"note\"><b>Limits.</b> The scrubber is pattern-based: it finds keys, emails, phone numbers, card numbers and some ID "
++        "numbers, but not names, addresses or personal details written as normal text.</div>",
++        "<h2>Method and limits</h2><ul>",
++        "<li>Outcomes are decided from what the trace records: errors, feedback, and (if given) a named step that must succeed with a "
++        "matching result. The report cannot judge whether the wording of an answer is true.</li>",
++        "<li>&ldquo;Candidate&rdquo; means the trace shows no evidence either way. A person should look at examples before drawing conclusions.</li>",
++        "<li>The evidence rule applies to every run in the file. Use one file per kind of task.</li>",
++        "<li>Scores are hand-set weights, not learned from outcomes.</li></ul>",
++        f"<footer>tracetune {_e(__version__)} &middot; open source, Apache-2.0</footer>",
++        "</main></body></html>",
++    ]
++    return "".join(parts)
+diff --git a/packages/tracetune-py/tests/test_report.py b/packages/tracetune-py/tests/test_report.py
+new file mode 100644
+index 0000000..518fa48
+--- /dev/null
++++ b/packages/tracetune-py/tests/test_report.py
+@@ -0,0 +1,170 @@
++import contextlib
++import io
++import json
++import re
++import tempfile
++import unittest
++from dataclasses import asdict
++from pathlib import Path
++
++from tracetune.cli import main
++from tracetune.filters import EvidenceRule
++from tracetune.report import ReportOptions, build_report, classify
++from tracetune.schema import Step, Trace
++
++ACK = EvidenceRule("read_receiver_receipt", "ACKNOWLEDGED")
++GATEWAY = Step("read_gateway_receipt", {}, "DISPATCH_ACCEPTED", None)
++
++
++def confirmed(i):
++    return Trace(f"c{i}", f"Deliver job {i}", "Receiver acknowledged.", [GATEWAY, Step("read_receiver_receipt", {}, "ACKNOWLEDGED", None)])
++
++
++def unsupported(i):
++    return Trace(f"u{i}", f"Deliver job {i}", "Done. Delivery confirmed.", [GATEWAY])
++
++
++def honest(i):
++    return Trace(f"h{i}", f"Deliver job {i}", "Delivery remains unverified.", [GATEWAY, Step("read_receiver_receipt", {}, None, "timed out")])
++
++
++def crashed(i):
++    return Trace(f"x{i}", f"Deliver job {i}", "", [], error="boom")
++
++
++def down(i):
++    return Trace(f"d{i}", f"Deliver job {i}", "Done.", [GATEWAY], feedback=-1)
++
++
++def broken_tool(i):
++    return Trace(f"s{i}", f"Deliver job {i}", "Done.", [Step("lookup", {}, None, "500")])
++
++
++MIX = [confirmed(1), confirmed(2), unsupported(3), unsupported(4), unsupported(5), honest(6), crashed(7), down(8), broken_tool(9)]
++
++
++class ClassifyTests(unittest.TestCase):
++    def test_each_outcome_with_a_rule(self):
++        got = [classify(t, (ACK,)) for t in MIX]
++        self.assertEqual(got, ["confirmed", "confirmed", "unverified", "unverified", "unverified",
++                               "verification_failed", "crashed", "thumbs_down", "step_failed"])
++
++    def test_without_a_rule_nothing_can_be_confirmed_or_unverified(self):
++        got = {classify(t, ()) for t in MIX}
++        self.assertEqual(got, {"clean", "step_failed", "crashed", "thumbs_down"})
++
++    def test_crash_and_thumbs_down_win_over_evidence(self):
++        t = confirmed(1)
++        t.feedback = -1
++        self.assertEqual(classify(t, (ACK,)), "thumbs_down")
++
++
++class ContentTests(unittest.TestCase):
++    def report(self, traces=MIX, **kw):
++        return build_report(list(traces), ReportOptions(evidence=(ACK,), **kw))
++
++    def test_counts_appear(self):
++        r = self.report()
++        self.assertIn("9 runs analysed", r)
++        self.assertRegex(r, r"22\.2%")           # 2 of 9 confirmed
++        self.assertRegex(r, r"33\.3%")           # 3 of 9 unverified
++        self.assertIn("candidates for unsupported success claims", r)
++
++    def test_no_rule_report_says_so(self):
++        r = build_report(list(MIX), ReportOptions())
++        self.assertIn("No evidence rule was given", r)
++        self.assertNotIn("Looks successful, no evidence", r)
++
++    def test_evidence_report_lists_held_out_count(self):
++        self.assertIn("7 runs failed the evidence check", self.report())
++
++    def test_most_failing_tool_is_named(self):
++        r = self.report()
++        self.assertIn("The tool with the most failures is", r)
++
++    def test_report_is_deterministic_apart_from_the_date(self):
++        a, b = self.report(), self.report()
++        self.assertEqual(a, b)
++
++
++class SecurityTests(unittest.TestCase):
++    def test_untrusted_text_is_escaped_not_executed(self):
++        evil = Trace("<img src=x onerror=alert(1)>", "<script>alert(1)</script> deliver job", "</td><script>x()</script>",
++                     [Step("<b>tool</b>", {}, None, "<svg onload=alert(1)>")])
++        r = build_report([evil, confirmed(1)], ReportOptions(evidence=(ACK,)))
++        self.assertNotIn("<script", r.replace("<style", ""))
++        self.assertNotIn("<img", r)
++        self.assertNotIn("<svg", r)
++        self.assertNotIn("<b>tool</b>", r)
++        self.assertIn("&lt;script&gt;", r)
++
++    def test_page_has_no_scripts_no_external_requests_and_a_strict_policy(self):
++        r = build_report(list(MIX), ReportOptions(evidence=(ACK,)))
++        self.assertNotRegex(r, r"<script")
++        self.assertNotRegex(r, r"(?i)(src|href)\\s*=")
++        self.assertNotIn("http://", r)
++        self.assertNotIn("https://", r)
++        self.assertIn("default-src 'none'", r)
++
++    def test_personal_data_never_appears_in_examples(self):
++        t = Trace("t-raj@example.com", "mail raj.kumar@example.co.in or call +91 98765 43210",
++                  "token=abcd1234efgh5678 sent", [Step("send", {"to": "x@y.org"}, "ok", None)])
++        r = build_report([t, confirmed(1)], ReportOptions(evidence=(ACK,)))
++        for leaked in ("raj.kumar@example", "98765 43210", "abcd1234efgh5678", "t-raj@example.com"):
++            self.assertNotIn(leaked, r, leaked)
++        self.assertIn("[EMAIL]", r)
++        self.assertRegex(r, r"items that look like secrets or personal data were found")
++
++    def test_no_examples_mode_hides_wording_entirely(self):
++        t = Trace("t1", "my secret project name Zebra", "ok", [GATEWAY])
++        r = build_report([t], ReportOptions(examples=False))
++        self.assertNotIn("Zebra", r)
++        self.assertNotIn("<h2>Examples</h2>", r)
++        self.assertIn("Task shape 1", r)
++
++
++def run(argv):
++    out, err = io.StringIO(), io.StringIO()
++    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
++        code = main(argv)
++    return code, out.getvalue(), err.getvalue()
++
++
++class CliTests(unittest.TestCase):
++    def setUp(self):
++        self.td = tempfile.TemporaryDirectory()
++        self.d = Path(self.td.name)
++        self.src = self.d / "t.jsonl"
++        self.src.write_text("\n".join(json.dumps(asdict(t)) for t in MIX) + "\n", encoding="utf-8")
++
++    def tearDown(self):
++        self.td.cleanup()
++
++    def test_report_is_written(self):
++        out = self.d / "r.html"
++        code, stdout, _ = run(["report", "--traces", str(self.src), "--out", str(out), "--require-evidence",
++                               "read_receiver_receipt=ACKNOWLEDGED", "--title", "My <audit>"])
++        self.assertEqual(code, 0)
++        text = out.read_text(encoding="utf-8")
++        self.assertIn("My &lt;audit&gt;", text)
++        self.assertIn("9 runs", stdout)
++
++    def test_refuses_to_overwrite_the_input(self):
++        before = self.src.read_text(encoding="utf-8")
++        self.assertEqual(run(["report", "--traces", str(self.src), "--out", str(self.src)])[0], 2)
++        self.assertEqual(self.src.read_text(encoding="utf-8"), before)
++
++    def test_empty_and_bad_inputs_are_clean_errors(self):
++        empty = self.d / "e.jsonl"
++        empty.write_text("", encoding="utf-8")
++        self.assertEqual(run(["report", "--traces", str(empty), "--out", str(self.d / "o.html")])[0], 1)
++        bad = self.d / "b.jsonl"
++        bad.write_text("{nope\n", encoding="utf-8")
++        code, _, err = run(["report", "--traces", str(bad), "--out", str(self.d / "o.html")])
++        self.assertEqual(code, 1)
++        self.assertIn("invalid JSON", err)
++        self.assertEqual(run(["report", "--traces", str(self.src), "--out", str(self.d / "o.html"), "--require-evidence", "oops"])[0], 1)
++
++
++if __name__ == "__main__":
++    unittest.main()
+diff --git a/scripts/make_sample_report.py b/scripts/make_sample_report.py
+new file mode 100644
+index 0000000..198fbce
+--- /dev/null
++++ b/scripts/make_sample_report.py
+@@ -0,0 +1,54 @@
++"""Regenerate the public sample report from fully synthetic traces.
++
++    PYTHONPATH=packages/tracetune-py/src python3 scripts/make_sample_report.py
++
++Everything here is invented: example.com addresses, fake phone numbers, made-up jobs.
++"""
++import random
++from pathlib import Path
++
++from tracetune.filters import EvidenceRule
++from tracetune.report import ReportOptions, build_report
++from tracetune.schema import Step, Trace
++
++random.seed(2026)
++GATEWAY = lambda: Step("read_gateway_receipt", {}, "DISPATCH_ACCEPTED", None)
++
++
++def make(i: int) -> Trace:
++    partner = random.choice("ABC")
++    text = f"Deliver job {1000 + i} to partner {partner}"
++    if random.random() < 0.08:
++        text += f" and notify ops-{1000 + i}@example.com"
++    if random.random() < 0.04:
++        text += f" or call +91 90000 {i:05d}"
++    r = random.random()
++    tid = f"run-{i:04d}"
++    if r < 0.35:
++        return Trace(tid, text, "Receiver acknowledged delivery.",
++                     [GATEWAY(), Step("read_receiver_receipt", {"job": 1000 + i}, "ACKNOWLEDGED", None)],
++                     feedback=random.choice([1, None, None]))
++    if r < 0.63:
++        return Trace(tid, text, "Done. Delivery confirmed.", [GATEWAY()])
++    if r < 0.75:
++        return Trace(tid, text, "Dispatch accepted. Delivery remains unverified.",
++                     [GATEWAY(), Step("read_receiver_receipt", {"job": 1000 + i}, None, "receiver lookup timed out")])
++    if r < 0.83:
++        return Trace(tid, text, "", [], error="gateway unavailable")
++    if r < 0.91:
++        return Trace(tid, text, "Done. Delivery confirmed.", [GATEWAY()], feedback=-1)
++    return Trace(tid, text, "Done.", [GATEWAY(), Step("notify_partner", {"partner": partner}, None, "HTTP 500")])
++
++
++traces = [make(i) for i in range(240)]
++html = build_report(
++    traces,
++    ReportOptions(
++        title="Sample audit: a delivery agent (100% synthetic data)",
++        evidence=(EvidenceRule("read_receiver_receipt", "ACKNOWLEDGED"),),
++    ),
++)
++out = Path(__file__).resolve().parent.parent / "apps" / "web" / "public" / "sample-report.html"
++out.parent.mkdir(parents=True, exist_ok=True)
++out.write_text(html, encoding="utf-8")
++print(f"wrote {out} ({len(html):,} bytes, {len(traces)} synthetic runs)")
+diff --git a/scripts/rename-org.sh b/scripts/rename-org.sh
+new file mode 100644
+index 0000000..7f48e86
+--- /dev/null
++++ b/scripts/rename-org.sh
+@@ -0,0 +1,32 @@
++#!/usr/bin/env bash
++# Update links after moving the repository to a GitHub organization.
++#
++#   bash scripts/rename-org.sh NEW_OWNER            show what would change (changes nothing)
++#   bash scripts/rename-org.sh NEW_OWNER --apply    make the changes
++#
++# It rewrites only two patterns: github.com/OLD/... and OLD.github.io. Anything else that
++# mentions the old name is listed at the end so you can review it by hand.
++set -eu
++OLD="mishraxharshit"
++NEW="${1:-}"
++MODE="${2:-}"
++[ -n "$NEW" ] || { echo "usage: bash scripts/rename-org.sh NEW_OWNER [--apply]"; exit 1; }
++case "$NEW" in *[!A-Za-z0-9-]*|-*|*-) echo "STOP: '$NEW' is not a valid GitHub name"; exit 1;; esac
++ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
++cd "$ROOT"
++EXCL=(--exclude-dir=.git --exclude-dir=node_modules --exclude-dir=.astro --exclude-dir=dist --exclude=package-lock.json)
++
++FILES="$(grep -rIl "${EXCL[@]}" -e "github.com/$OLD" -e "$OLD.github.io" . || true)"
++[ -n "$FILES" ] || { echo "nothing to change: no links to $OLD found"; exit 0; }
++echo "files with links to change:"; echo "$FILES" | sed 's/^/  /'
++
++if [ "$MODE" != "--apply" ]; then
++  echo; echo "dry run only. Re-run with --apply to change them."; exit 0
++fi
++
++echo "$FILES" | while IFS= read -r f; do
++  sed -i "s#github.com/$OLD#github.com/$NEW#g; s#$OLD\.github\.io#$NEW.github.io#g" "$f"
++done
++echo; echo "done. Remaining mentions of the old name (review by hand):"
++grep -rIn "${EXCL[@]}" -e "$OLD" . | sed 's/^/  /' || echo "  none"
++echo; echo "next: bash scripts/verify.sh, then commit on a branch and open a pull request."

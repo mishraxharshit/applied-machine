@@ -3,6 +3,11 @@ All notable changes go here. Format: Keep a Changelog; versions follow SemVer.
 
 ## [Unreleased]
 
+## [0.1.7]
+- New: `tracetune report` builds a self-contained HTML audit report: outcomes (confirmed, unsupported, verification failed, tool failure), tools that fail, repeated tasks, scrubbed examples, and counts of secrets and personal data found
+- The report makes no network requests, contains no scripts, escapes all trace text, scrubs examples, and has a strict content policy; `--no-examples` leaves out all wording
+- A public sample report built from synthetic data (`scripts/make_sample_report.py`)
+
 ## [0.1.6]
 - New: `tracetune build --require-evidence STEP=TEXT` keeps only runs whose success is confirmed by a successful step (checked before dedup), so an unsupported "done" can no longer beat an honest stop or a confirmed run
 - New: `--eval-out FILE` writes the runs that failed the check, to use as evaluation cases instead of discarding them
