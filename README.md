@@ -24,6 +24,7 @@ A run that says "done" is not always a run that worked. Here the same 3 runs are
 |---|---|
 | Load traces from JSONL, with line-numbered errors | Works |
 | Score runs, keep the best per identical question, export a chat-format dataset | Works |
+| Audit report as a single HTML file (`tracetune report`) | Works. [Sample report](apps/web/public/sample-report.html), synthetic data |
 | Evidence check before training (`--require-evidence`, `--eval-out`) | Works, opt-in |
 | Scrub secrets and obvious personal data (`tracetune scrub`) | Works. Pattern-based: names and addresses are **not** detected |
 | Import a Langfuse export | Beta. Tested on synthetic data only |

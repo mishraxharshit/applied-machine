@@ -50,6 +50,14 @@ def build_parser() -> argparse.ArgumentParser:
     lf.add_argument("--negative-at", type=float, default=0.0, help="numeric score <= this is a thumbs-down (default 0)")
     lf.add_argument("--tool-types", default="TOOL", help="comma list of observation types that are tool calls (default TOOL)")
 
+    rp = sub.add_parser("report", help="build a self-contained HTML audit report from traces")
+    rp.add_argument("--traces", required=True, help="input traces (.jsonl)")
+    rp.add_argument("--out", required=True, help="where to write the report (.html)")
+    rp.add_argument("--require-evidence", action="append", metavar="STEP=TEXT",
+                    help="a step that must succeed with a result containing TEXT (repeatable)")
+    rp.add_argument("--title", default="Agent reliability audit", help="title shown at the top of the report")
+    rp.add_argument("--min-score", type=float, default=0.0, help="score threshold used for the kept/dropped summary")
+    rp.add_argument("--no-examples", action="store_true", help="leave out example runs and task wording (counts only)")
     sc = sub.add_parser("scrub", help="redact secrets and obvious personal data from traces")
     sc.add_argument("traces", help="input traces (.jsonl)")
     sc.add_argument("--out", help="where to write the scrubbed traces (.jsonl); never the input file")
@@ -64,6 +72,29 @@ def _report(n: int, s) -> None:
     for cat, count in sorted(s.counts.items()):
         print(f"  - {cat}: {count}")
     print("note           : names, addresses and free-text personal details are NOT detected. Review before training.")
+
+
+def _run_report(args) -> int:
+    from .report import ReportOptions, build_report
+
+    if Path(args.out).resolve() == Path(args.traces).resolve():
+        print("error: --out must be a different file from the input", file=sys.stderr)
+        return 2
+    try:
+        rules = tuple(parse_evidence(spec) for spec in (args.require_evidence or []))
+        traces = list(load_traces(args.traces))
+        if not traces:
+            print("error: no traces found in the input file", file=sys.stderr)
+            return 1
+        html_text = build_report(traces, ReportOptions(title=args.title, evidence=rules, min_score=args.min_score,
+                                                       examples=not args.no_examples))
+        Path(args.out).parent.mkdir(parents=True, exist_ok=True)
+        Path(args.out).write_text(html_text, encoding="utf-8")
+    except (OSError, ValueError) as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 1
+    print(f"report : {args.out}  ({len(traces)} runs)")
+    return 0
 
 
 def _run_scrub(args) -> int:
@@ -129,6 +160,8 @@ def _main(argv: list[str] | None = None) -> int:
         return _run_import(args)
     if args.command == "scrub":
         return _run_scrub(args)
+    if args.command == "report":
+        return _run_report(args)
 
     if args.eval_out and not args.require_evidence:
         print("error: --eval-out needs at least one --require-evidence", file=sys.stderr)
